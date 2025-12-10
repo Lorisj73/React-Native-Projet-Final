@@ -15,16 +15,17 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[resolvedScheme].tint,
+        tabBarActiveTintColor: Colors[resolvedScheme].tabIconSelected,
+        tabBarInactiveTintColor: Colors[resolvedScheme].tabIconDefault,
+        tabBarStyle: {
+          backgroundColor: Colors[resolvedScheme].card,
+          borderTopColor: Colors[resolvedScheme].border,
+        },
         headerShown: false,
         tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
-        tabBarStyle: Platform.select({
-          ios: {
-            // Use a transparent background on iOS to show the blur effect
-            position: "absolute",
-          },
-          default: {},
+        tabBarBackground: Platform.select({
+          ios: TabBarBackground,
+          default: undefined,
         }),
       }}
     >

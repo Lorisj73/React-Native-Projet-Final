@@ -19,7 +19,7 @@ type ColorSchemeContextProps = {
   setIsSystem: (isSystem: boolean) => void;
 };
 
-const ColorSchemeContext = createContext<ColorSchemeContextProps | undefined>(
+export const ColorSchemeContext = createContext<ColorSchemeContextProps | undefined>(
   undefined
 );
 
@@ -124,9 +124,14 @@ export function ColorSchemeProvider({ children }: { children: ReactNode }) {
 export function useColorSchemeContext() {
   const context = useContext(ColorSchemeContext);
   if (context === undefined) {
-    throw new Error(
-      "useColorSchemeContext must be used within a ColorSchemeProvider"
-    );
+    // Fallback: no provider yet — return current system scheme with no-op setters
+    const system = (Appearance.getColorScheme() || "light") as AppColorScheme;
+    return {
+      colorScheme: system,
+      setColorScheme: () => {},
+      isSystem: true,
+      setIsSystem: () => {},
+    };
   }
   return context;
 }

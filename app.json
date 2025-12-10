@@ -36,15 +36,8 @@
         }
       ],
       "expo-font",
-      "expo-web-browser",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/images/notification-icon.png",
-          "color": "#ffffff",
-          "sounds": []
-        }
-      ]
+  "expo-web-browser"
+      
     ],
     "experiments": {
       "typedRoutes": true

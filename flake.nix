@@ -9,7 +9,6 @@
       devShells.${system}.default = pkgs.mkShell {
         buildInputs = with pkgs; [
           nodejs_24
-          pnpm
           nodePackages.npm-check-updates
         ];
       };

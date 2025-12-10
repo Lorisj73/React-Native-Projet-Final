@@ -8,8 +8,6 @@ import { useRestDaySettings, DayOfWeek } from "@/hooks/use-rest-day-settings";
 import { useWorkoutSession } from "@/hooks/workout";
 import { useExerciseCustomization } from "@/hooks/use-exercise-customization";
 import { ExerciseSettingsCard } from "@/components/exercise-settings";
-import { useWorkoutNotifications } from "@/hooks/use-workout-notifications";
-import { TimePickerModal } from "@/components/time-picker-modal";
 
 type ThemeOption = {
   id: string;
@@ -76,10 +74,7 @@ export default React.memo(function SettingsScreen() {
   // Exercise customization
   const exerciseCustomization = useExerciseCustomization();
   const [editingExercise, setEditingExercise] = useState<string | null>(null);
-
-  // Workout notifications
-  const workoutNotifications = useWorkoutNotifications();
-  const [showTimePicker, setShowTimePicker] = useState(false);
+  
 
 
 
@@ -123,19 +118,7 @@ export default React.memo(function SettingsScreen() {
     return colorScheme;
   }, [isSystem, colorScheme]);
 
-  const handleNotificationTimeChange = useCallback(async (hour: number, minute: number) => {
-    await workoutNotifications.updateNotificationTime(hour, minute);
-  }, [workoutNotifications]);
-
-  const handleToggleNotifications = useCallback(async () => {
-    if (!workoutNotifications.hasPermission) {
-      const granted = await workoutNotifications.requestPermissions();
-      if (!granted) {
-        return;
-      }
-    }
-    await workoutNotifications.toggleNotifications();
-  }, [workoutNotifications]);
+  // Notifications removed on Android due to issues
 
   return (
     <ScrollView
@@ -165,68 +148,7 @@ export default React.memo(function SettingsScreen() {
           </View>
         </View>
 
-
-
-        {/* Notifications Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-            Workout Reminders
-          </Text>
-          <Text style={[styles.sectionDescription, { color: textSecondary }]}>
-            Get daily notifications to stay on track with your workouts
-          </Text>
-
-          {/* Enable/Disable Notifications */}
-          <View style={[styles.settingRow, { backgroundColor: cardBackground, borderColor }]}>
-            <View style={styles.settingContent}>
-              <Text style={[styles.settingLabel, { color: textPrimary }]}>
-                Daily Reminders
-              </Text>
-              <Text style={[styles.settingSubtitle, { color: textSecondary }]}>
-                {workoutNotifications.settings.isEnabled
-                  ? `Reminder at ${workoutNotifications.getDisplayTime()}`
-                  : "No reminders set"}
-              </Text>
-            </View>
-            <Switch
-              value={workoutNotifications.settings.isEnabled}
-              onValueChange={handleToggleNotifications}
-              trackColor={{ false: borderColor, true: primary }}
-              thumbColor="#ffffff"
-            />
-          </View>
-
-          {/* Time Selection */}
-          {workoutNotifications.settings.isEnabled && (
-            <View style={[styles.settingRow, { backgroundColor: cardBackground, borderColor }]}>
-              <View style={styles.settingContent}>
-                <Text style={[styles.settingLabel, { color: textPrimary }]}>
-                  Reminder Time
-                </Text>
-                <Text style={[styles.settingSubtitle, { color: textSecondary }]}>
-                  Tap to change the reminder time
-                </Text>
-              </View>
-              <HapticPressable
-                hapticStyle={ImpactFeedbackStyle.Light}
-                onPress={() => setShowTimePicker(true)}
-                style={[styles.timeButton, { backgroundColor: primary }]}
-              >
-                <Text style={[styles.timeButtonText, { color: primaryForeground }]}>
-                  {workoutNotifications.getDisplayTime()}
-                </Text>
-              </HapticPressable>
-            </View>
-          )}
-
-          {!workoutNotifications.hasPermission && workoutNotifications.isLoaded && (
-            <View style={[styles.warningBox, { backgroundColor: cardBackground, borderColor }]}>
-              <Text style={[styles.warningText, { color: textSecondary }]}>
-                📱 Notification permissions are required to receive workout reminders.
-              </Text>
-            </View>
-          )}
-        </View>
+        
 
         {/* Rest Day Section */}
         <View style={styles.section}>
@@ -234,7 +156,7 @@ export default React.memo(function SettingsScreen() {
             Rest Day
           </Text>
           <Text style={[styles.sectionDescription, { color: textSecondary }]}>
-            Choose a day when not exercising won't break your streak. No reminders on rest days.
+            Choose a day when not exercising won't break your streak.
           </Text>
 
           {/* Enable/Disable Rest Day */}
@@ -323,16 +245,7 @@ export default React.memo(function SettingsScreen() {
 
         <View style={styles.bottomPadding} />
       </View>
-
-      {/* Time Picker Modal */}
-      <TimePickerModal
-        visible={showTimePicker}
-        onClose={() => setShowTimePicker(false)}
-        onConfirm={handleNotificationTimeChange}
-        initialHour={workoutNotifications.settings.hour}
-        initialMinute={workoutNotifications.settings.minute}
-        title="Set Reminder Time"
-      />
+      
     </ScrollView>
   );
 });
