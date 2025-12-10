@@ -1,10 +1,11 @@
-import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Modal } from 'react-native';
 import { ThemedText } from './themed-text';
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEY_PREFIX } from '@/hooks/workout/types';
 import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
 import { useRestDaySettings } from '@/hooks/use-rest-day-settings';
+import { getAllSessions, Session } from '@/services/database';
 
 interface CalendarDay {
   date: string; // YYYY-MM-DD
@@ -12,6 +13,8 @@ interface CalendarDay {
   completed: boolean;
   isToday: boolean;
   isRestDay: boolean;
+  hasScheduledSession: boolean;
+  sessions: Session[]; // Sessions planifiées ce jour
 }
 
 interface WorkoutCalendarProps {
@@ -28,9 +31,62 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
   const [monthYear, setMonthYear] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
+  const [showModal, setShowModal] = useState(false);
 
   // Rest day settings
   const restDaySettings = useRestDaySettings();
+
+  // Calculate recurring dates for a session
+  const getRecurringDates = useCallback((session: Session, monthStart: Date, monthEnd: Date): string[] => {
+    if (!session.scheduled_date || !session.recurrence || session.recurrence === 'none') {
+      return session.scheduled_date ? [session.scheduled_date] : [];
+    }
+
+    const dates: string[] = [];
+    const startDate = new Date(session.scheduled_date);
+    
+    // Daily recurrence
+    if (session.recurrence === 'daily') {
+      let currentDate = new Date(Math.max(startDate.getTime(), monthStart.getTime()));
+      while (currentDate <= monthEnd) {
+        dates.push(currentDate.toISOString().split('T')[0]);
+        currentDate.setDate(currentDate.getDate() + 1);
+      }
+      return dates;
+    }
+
+    // Weekly recurrence (specific day)
+    const dayMap: Record<string, number> = {
+      sunday: 0,
+      monday: 1,
+      tuesday: 2,
+      wednesday: 3,
+      thursday: 4,
+      friday: 5,
+      saturday: 6,
+    };
+
+    const targetDay = dayMap[session.recurrence];
+    if (targetDay !== undefined) {
+      let currentDate = new Date(Math.max(startDate.getTime(), monthStart.getTime()));
+      
+      // Move to first occurrence of target day
+      while (currentDate.getDay() !== targetDay && currentDate <= monthEnd) {
+        currentDate.setDate(currentDate.getDate() + 1);
+      }
+      
+      // Add all occurrences of this day in the month
+      while (currentDate <= monthEnd) {
+        if (currentDate >= startDate) {
+          dates.push(currentDate.toISOString().split('T')[0]);
+        }
+        currentDate.setDate(currentDate.getDate() + 7);
+      }
+    }
+
+    return dates;
+  }, []);
 
   // Get calendar data for specific month
   const generateCalendarData = useCallback(async (date: Date) => {
@@ -49,6 +105,24 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
     ];
     setMonthYear(`${monthNames[month]} ${year}`);
 
+    // Load all scheduled sessions
+    const allSessions = await getAllSessions();
+    
+    // Build a map of date -> sessions (including recurrence)
+    const dateSessionsMap = new Map<string, Session[]>();
+    
+    for (const session of allSessions) {
+      if (session.scheduled_date) {
+        const recurringDates = getRecurringDates(session, firstDay, lastDay);
+        for (const dateStr of recurringDates) {
+          if (!dateSessionsMap.has(dateStr)) {
+            dateSessionsMap.set(dateStr, []);
+          }
+          dateSessionsMap.get(dateStr)!.push(session);
+        }
+      }
+    }
+
     // Generate calendar days
     const days: CalendarDay[] = [];
     const today = new Date().toISOString().split('T')[0];
@@ -66,18 +140,22 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
         completed = false;
       }
 
+      const sessionsForDay = dateSessionsMap.get(date) || [];
+
       days.push({
         date,
         dayOfMonth: day,
         completed,
         isToday: date === today,
         isRestDay: restDaySettings.settings.isEnabled && restDaySettings.isRestDay(date),
+        hasScheduledSession: sessionsForDay.length > 0,
+        sessions: sessionsForDay,
       });
     }
 
     setCalendarData(days);
     setIsLoading(false);
-  }, []);
+  }, [restDaySettings, getRecurringDates]);
 
   // Navigation functions
   const goToPreviousMonth = useCallback(() => {
@@ -116,7 +194,8 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
     border: colorScheme === 'dark' ? '#333333' : '#e5e5e5',
     empty: colorScheme === 'dark' ? '#1a1a1a' : '#f8f8f8',
     completed: colorScheme === 'dark' ? '#ffffff' : '#000000',
-    restDay: colorScheme === 'dark' ? '#444444' : '#e0e0e0',
+    restDay: colorScheme === 'dark' ? '#8b0000' : '#ffcccc', // Rouge pour jour de repos
+    scheduled: colorScheme === 'dark' ? '#1e3a8a' : '#dbeafe',
     today: colorScheme === 'dark' ? '#666666' : '#999999',
     text: colorScheme === 'dark' ? '#ffffff' : '#000000',
     textMuted: colorScheme === 'dark' ? '#888888' : '#666666',
@@ -128,7 +207,7 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
     return (
       <View style={[styles.container, { backgroundColor: colors.background, borderColor: colors.border }]}>
         <ThemedText type="small" style={{ color: colors.textMuted }}>
-          Loading...
+          Chargement...
         </ThemedText>
       </View>
     );
@@ -149,6 +228,8 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
       completed: false,
       isToday: false,
       isRestDay: false,
+      hasScheduledSession: false,
+      sessions: [],
     });
   }
 
@@ -171,6 +252,8 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
         completed: false,
         isToday: false,
         isRestDay: false,
+        hasScheduledSession: false,
+        sessions: [],
       });
     }
     weeks.push(currentWeek);
@@ -225,7 +308,7 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
 
       {/* Day Labels */}
       <View style={styles.dayLabels}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((label, index) => (
+        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((label, index) => (
           <View key={index} style={styles.dayLabelCell}>
             <ThemedText style={[styles.dayLabel, { color: colors.textMuted }]}>
               {label}
@@ -243,24 +326,28 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
                 return <View key={dayIndex} style={styles.dayCell} />;
               }
 
-              const backgroundColor = day.completed
-                ? colors.completed
-                : day.isRestDay
-                  ? colors.restDay
-                  : colors.empty;
+              const backgroundColor = day.isRestDay
+                ? colors.restDay  // Priorité au jour de repos (rouge)
+                : day.completed
+                  ? colors.completed
+                  : day.hasScheduledSession
+                    ? colors.scheduled
+                    : colors.empty;
 
-              const textColor = day.completed
-                ? (colorScheme === 'dark' ? '#000000' : '#ffffff')
-                : day.isRestDay
-                  ? colors.text
-                  : colors.textMuted;
+              const textColor = day.isRestDay
+                ? (colorScheme === 'dark' ? '#ffffff' : '#8b0000')  // Blanc ou rouge foncé
+                : day.completed
+                  ? (colorScheme === 'dark' ? '#000000' : '#ffffff')
+                  : day.hasScheduledSession
+                    ? (colorScheme === 'dark' ? '#60a5fa' : '#2563eb')
+                    : colors.textMuted;
 
               const borderColor = day.isToday
                 ? colors.today
                 : colors.border;
 
               return (
-                <View
+                <Pressable
                   key={dayIndex}
                   style={[
                     styles.dayCell,
@@ -271,6 +358,15 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
                       borderWidth: day.isToday ? 2 : 1,
                     }
                   ]}
+                  onPress={() => {
+                    if (day.hasScheduledSession) {
+                      setSelectedDay(day);
+                      setShowModal(true);
+                      if (process.env.EXPO_OS === "ios") {
+                        void impactAsync(ImpactFeedbackStyle.Light);
+                      }
+                    }
+                  }}
                 >
                   <ThemedText
                     style={[
@@ -283,12 +379,84 @@ export function WorkoutCalendar({ colorScheme = 'light', refreshTrigger }: Worko
                   >
                     {day.dayOfMonth}
                   </ThemedText>
-                </View>
+                </Pressable>
               );
             })}
           </View>
         ))}
       </View>
+
+      {/* Session Details Modal */}
+      <Modal
+        visible={showModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowModal(false)}
+      >
+        <Pressable 
+          style={styles.modalOverlay}
+          onPress={() => setShowModal(false)}
+        >
+          <Pressable 
+            style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <ThemedText type="title" style={styles.modalTitle}>
+                Séances du {selectedDay?.date ? new Date(selectedDay.date + 'T00:00:00').toLocaleDateString('fr-FR', { 
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric' 
+                }) : ''}
+              </ThemedText>
+              <Pressable onPress={() => setShowModal(false)} style={styles.closeButton}>
+                <ThemedText style={styles.closeButtonText}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.modalScroll}>
+              {selectedDay?.sessions.map((session, index) => (
+                <View 
+                  key={session.id}
+                  style={[
+                    styles.sessionCard,
+                    { 
+                      backgroundColor: colorScheme === 'dark' ? '#1a1a1a' : '#f8f8f8',
+                      borderColor: colors.border,
+                    }
+                  ]}
+                >
+                  <View style={styles.sessionCardHeader}>
+                    <ThemedText type="defaultSemiBold" style={styles.sessionName}>
+                      {session.name}
+                    </ThemedText>
+                    <View style={[styles.sessionTypeBadge, { backgroundColor: colors.scheduled }]}>
+                      <ThemedText style={[styles.sessionTypeText, { 
+                        color: colorScheme === 'dark' ? '#60a5fa' : '#2563eb' 
+                      }]}>
+                        {session.type.toUpperCase()}
+                      </ThemedText>
+                    </View>
+                  </View>
+                  
+                  {session.scheduled_time && (
+                    <ThemedText type="small" style={styles.sessionTime}>
+                      🕐 {session.scheduled_time}
+                    </ThemedText>
+                  )}
+                  
+                  {session.recurrence && session.recurrence !== 'none' && (
+                    <ThemedText type="small" style={styles.sessionRecurrence}>
+                      🔄 {session.recurrence === 'daily' ? 'Tous les jours' : 
+                         session.recurrence.charAt(0).toUpperCase() + session.recurrence.slice(1)}
+                    </ThemedText>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -371,5 +539,80 @@ const styles = StyleSheet.create({
     fontSize: 10,
     textAlign: 'center',
     fontWeight: '500',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '80%',
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+  },
+  modalTitle: {
+    flex: 1,
+    fontSize: 18,
+  },
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#1a1a1a',
+  },
+  closeButtonText: {
+    fontSize: 20,
+    color: '#ffffff',
+  },
+  modalScroll: {
+    padding: 16,
+  },
+  sessionCard: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    gap: 8,
+  },
+  sessionCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  sessionName: {
+    flex: 1,
+    fontSize: 16,
+  },
+  sessionTypeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  sessionTypeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  sessionTime: {
+    fontSize: 13,
+  },
+  sessionRecurrence: {
+    fontSize: 13,
   },
 });

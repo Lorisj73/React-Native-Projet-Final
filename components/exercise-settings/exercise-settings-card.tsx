@@ -13,6 +13,7 @@ interface ExerciseSettingsCardProps {
   onNameChange: (name: string) => void;
   onModeChange: (mode: ExerciseMode) => void;
   onSetsChange: (sets: number) => void;
+  onRepetitionsPerSetChange: (reps: number) => void;
   onTimePerSetChange: (time: number) => void;
   onStandardRestChange: (rest: number) => void;
   onLongRestChange: (rest: number) => void;
@@ -29,6 +30,7 @@ export function ExerciseSettingsCard({
   onNameChange,
   onModeChange,
   onSetsChange,
+  onRepetitionsPerSetChange,
   onTimePerSetChange,
   onStandardRestChange,
   onLongRestChange,
@@ -111,13 +113,13 @@ export function ExerciseSettingsCard({
                   {displayName}
                 </Text>
                 <Text style={[styles.editHint, { color: textSecondary }]}>
-                  Tap to edit
+                  Appuyez pour modifier
                 </Text>
               </Pressable>
               {(isNameCustomized || isSettingsCustomized) && (
                 <View style={[styles.customBadge, { backgroundColor: primary }]}>
                   <Text style={[styles.customBadgeText, { color: primaryForeground }]}>
-                    Custom
+                    Personnalisé
                   </Text>
                 </View>
               )}
@@ -129,9 +131,11 @@ export function ExerciseSettingsCard({
             <View style={styles.summary}>
               <Text style={[styles.summaryText, { color: textSecondary }]}>
                 {exercise.mode === 'time' && exercise.timePerSet
-                  ? `${exercise.sets} sets × ${formatTime(exercise.timePerSet)}`
-                  : `${exercise.sets} sets`
-                } • Rest: {formatTime(exercise.standardRestSeconds)}/{formatTime(exercise.longRestSeconds)}
+                  ? `${exercise.sets} séries × ${formatTime(exercise.timePerSet)}`
+                  : exercise.mode === 'repetition' && exercise.repetitionsPerSet
+                    ? `${exercise.sets} séries × ${exercise.repetitionsPerSet} reps`
+                    : `${exercise.sets} séries`
+                } • Repos: {formatTime(exercise.standardRestSeconds)}/{formatTime(exercise.longRestSeconds)}
               </Text>
             </View>
           )}
@@ -148,7 +152,7 @@ export function ExerciseSettingsCard({
           {/* Mode Selection */}
           <View style={styles.settingGroup}>
             <Text style={[styles.settingLabel, { color: textPrimary }]}>
-              Exercise Mode
+              Mode d'exercice
             </Text>
             <View style={styles.modeButtons}>
               <HapticPressable
@@ -165,7 +169,7 @@ export function ExerciseSettingsCard({
                   { color: textPrimary },
                   exercise.mode === 'repetition' && { color: primaryForeground }
                 ]}>
-                  🔢 Repetition
+                  🔢 Répétition
                 </Text>
               </HapticPressable>
 
@@ -183,7 +187,7 @@ export function ExerciseSettingsCard({
                   { color: textPrimary },
                   exercise.mode === 'time' && { color: primaryForeground }
                 ]}>
-                  ⏱️ Time
+                  ⏱️ Temps
                 </Text>
               </HapticPressable>
             </View>
@@ -192,7 +196,7 @@ export function ExerciseSettingsCard({
           {/* Sets */}
           <View style={styles.settingGroup}>
             <Text style={[styles.settingLabel, { color: textPrimary }]}>
-              Number of Sets
+              Nombre de séries
             </Text>
             <View style={styles.numberInput}>
               <HapticPressable
@@ -225,11 +229,49 @@ export function ExerciseSettingsCard({
             </View>
           </View>
 
+          {/* Repetitions per Set (for repetition mode) */}
+          {exercise.mode === 'repetition' && (
+            <View style={styles.settingGroup}>
+              <Text style={[styles.settingLabel, { color: textPrimary }]}>
+                Nombre de répétitions
+              </Text>
+              <View style={styles.numberInput}>
+                <HapticPressable
+                  hapticStyle={ImpactFeedbackStyle.Light}
+                  onPress={() => (exercise.repetitionsPerSet || 10) > 1 && onRepetitionsPerSetChange((exercise.repetitionsPerSet || 10) - 1)}
+                  style={[styles.numberButton, { borderColor }]}
+                  disabled={(exercise.repetitionsPerSet || 10) <= 1}
+                >
+                  <Text style={[styles.numberButtonText, { color: (exercise.repetitionsPerSet || 10) <= 1 ? textSecondary : textPrimary }]}>
+                    −
+                  </Text>
+                </HapticPressable>
+
+                <View style={[styles.numberDisplay, { backgroundColor: muted }]}>
+                  <Text style={[styles.numberText, { color: textPrimary }]}>
+                    {exercise.repetitionsPerSet || 10}
+                  </Text>
+                </View>
+
+                <HapticPressable
+                  hapticStyle={ImpactFeedbackStyle.Light}
+                  onPress={() => (exercise.repetitionsPerSet || 10) < 100 && onRepetitionsPerSetChange((exercise.repetitionsPerSet || 10) + 1)}
+                  style={[styles.numberButton, { borderColor }]}
+                  disabled={(exercise.repetitionsPerSet || 10) >= 100}
+                >
+                  <Text style={[styles.numberButtonText, { color: (exercise.repetitionsPerSet || 10) >= 100 ? textSecondary : textPrimary }]}>
+                    +
+                  </Text>
+                </HapticPressable>
+              </View>
+            </View>
+          )}
+
           {/* Time per Set (for time mode) */}
           {exercise.mode === 'time' && (
             <View style={styles.settingGroup}>
               <Text style={[styles.settingLabel, { color: textPrimary }]}>
-                Time per Set
+                Temps par série
               </Text>
               <View style={styles.numberInput}>
                 <HapticPressable
@@ -266,7 +308,7 @@ export function ExerciseSettingsCard({
           {/* Standard Rest */}
           <View style={styles.settingGroup}>
             <Text style={[styles.settingLabel, { color: textPrimary }]}>
-              Rest Between Sets
+              Repos entre les séries
             </Text>
             <View style={styles.numberInput}>
               <HapticPressable
@@ -302,7 +344,7 @@ export function ExerciseSettingsCard({
           {/* Long Rest */}
           <View style={styles.settingGroup}>
             <Text style={[styles.settingLabel, { color: textPrimary }]}>
-              Rest Between Exercises
+              Repos entre les exercices
             </Text>
             <View style={styles.numberInput}>
               <HapticPressable
@@ -345,7 +387,7 @@ export function ExerciseSettingsCard({
                   style={[styles.resetButton, { borderColor }]}
                 >
                   <Text style={[styles.resetButtonText, { color: textSecondary }]}>
-                    Reset Name
+                    Réinitialiser le nom
                   </Text>
                 </HapticPressable>
               )}
@@ -357,7 +399,7 @@ export function ExerciseSettingsCard({
                   style={[styles.resetButton, { borderColor }]}
                 >
                   <Text style={[styles.resetButtonText, { color: textSecondary }]}>
-                    Reset Settings
+                    Réinitialiser les paramètres
                   </Text>
                 </HapticPressable>
               )}
@@ -369,7 +411,7 @@ export function ExerciseSettingsCard({
                   style={[styles.resetButton, styles.resetAllButton, { backgroundColor: destructive, borderColor: destructive }]}
                 >
                   <Text style={[styles.resetButtonText, { color: primaryForeground }]}>
-                    Reset All
+                    Tout réinitialiser
                   </Text>
                 </HapticPressable>
               )}

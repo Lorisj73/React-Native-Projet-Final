@@ -29,6 +29,11 @@ export type WorkoutExercise = {
    */
   sets: number;
   /**
+   * For repetition mode: number of repetitions per set (e.g., 10 push-ups per set)
+   * For time mode: not used
+   */
+  repetitionsPerSet?: number;
+  /**
    * For time mode: duration in seconds for each set
    * For repetition mode: not used (user performs reps manually)
    */
@@ -47,6 +52,7 @@ export type WorkoutExercise = {
 export type CustomExerciseSettings = {
   mode: ExerciseMode;
   sets: number;
+  repetitionsPerSet?: number;
   timePerSet?: number;
   standardRestSeconds: number;
   longRestSeconds: number;
@@ -72,10 +78,10 @@ export type SessionState = {
  * Later this can be replaced by dynamic loading or user configuration.
  */
 export const EXERCISES: readonly WorkoutExercise[] = [
-  { name: "Tractions (barre)", mode: "repetition", sets: 3, standardRestSeconds: 90, longRestSeconds: 180 },
-  { name: "Pompes classiques", mode: "repetition", sets: 3, standardRestSeconds: 90, longRestSeconds: 180 },
-  { name: "Roue abdominale (Ab wheel rollouts)", mode: "repetition", sets: 3, standardRestSeconds: 90, longRestSeconds: 180 },
-  { name: "Relevés de genoux suspendu (à la barre)", mode: "repetition", sets: 3, standardRestSeconds: 90, longRestSeconds: 180 },
+  { name: "Tractions (barre)", mode: "repetition", sets: 3, repetitionsPerSet: 10, standardRestSeconds: 90, longRestSeconds: 180 },
+  { name: "Pompes classiques", mode: "repetition", sets: 3, repetitionsPerSet: 10, standardRestSeconds: 90, longRestSeconds: 180 },
+  { name: "Roue abdominale (Ab wheel rollouts)", mode: "repetition", sets: 3, repetitionsPerSet: 10, standardRestSeconds: 90, longRestSeconds: 180 },
+  { name: "Relevés de genoux suspendu (à la barre)", mode: "repetition", sets: 3, repetitionsPerSet: 10, standardRestSeconds: 90, longRestSeconds: 180 },
 ] as const;
 
 /**
@@ -93,6 +99,7 @@ export const COUNTDOWN_SECONDS = 3;
 export const STORAGE_KEY_PREFIX = "DAILY_WORKOUT_";
 export const STREAK_KEY = "WORKOUT_STREAK";
 export const LAST_DONE_KEY = "WORKOUT_LAST_DONE_DATE";
+export const COMMENTS_KEY_PREFIX = "WORKOUT_COMMENTS_";
 
 /**
  * Date override disabled (kept only for API compatibility).
@@ -120,6 +127,16 @@ export const dateKeyFromYMD = (ymd: string) => `${STORAGE_KEY_PREFIX}${ymd}`;
  * Storage key for today's workout completion list.
  */
 export const todayKey = () => dateKeyFromYMD(getTodayString());
+
+/**
+ * Storage key for today's workout comments.
+ */
+export const todayCommentsKey = () => `${COMMENTS_KEY_PREFIX}${getTodayString()}`;
+
+export type WorkoutComments = {
+  globalComment: string;
+  exerciseComments: Record<string, string>;
+};
 
 /**
  * Whether `last` (YYYY-MM-DD) is exactly yesterday relative to `today` (YYYY-MM-DD).

@@ -32,16 +32,25 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: "Accueil",
           tabBarIcon: ({ color }) => (
             <IconSymbol color={color} name="house.fill" size={28} />
           ),
         }}
       />
       <Tabs.Screen
+        name="programs"
+        options={{
+          title: "Séances",
+          tabBarIcon: ({ color }) => (
+            <IconSymbol color={color} name="calendar" size={28} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
-          title: "Settings",
+          title: "Paramètres",
           tabBarIcon: ({ color }) => (
             <IconSymbol color={color} name="gearshape.fill" size={28} />
           ),

@@ -101,6 +101,7 @@ export function useExerciseCustomization() {
     const currentSettings = state.customSettings[originalName] || {
       mode: originalExercise.mode,
       sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
       timePerSet: originalExercise.timePerSet,
       standardRestSeconds: originalExercise.standardRestSeconds,
       longRestSeconds: originalExercise.longRestSeconds,
@@ -111,6 +112,8 @@ export function useExerciseCustomization() {
       mode,
       // Set default timePerSet for time mode if not already set
       timePerSet: mode === 'time' && !currentSettings.timePerSet ? 30 : currentSettings.timePerSet,
+      // Set default repetitionsPerSet for repetition mode if not already set
+      repetitionsPerSet: mode === 'repetition' && !currentSettings.repetitionsPerSet ? 10 : currentSettings.repetitionsPerSet,
     };
 
     setCustomSettings(originalName, newSettings);
@@ -124,12 +127,30 @@ export function useExerciseCustomization() {
     const currentSettings = state.customSettings[originalName] || {
       mode: originalExercise.mode,
       sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
       timePerSet: originalExercise.timePerSet,
       standardRestSeconds: originalExercise.standardRestSeconds,
       longRestSeconds: originalExercise.longRestSeconds,
     };
 
     setCustomSettings(originalName, { ...currentSettings, sets });
+  }, [state.customSettings, setCustomSettings]);
+
+  // Set repetitions per set (for repetition mode)
+  const setRepetitionsPerSet = useCallback((originalName: string, repetitionsPerSet: number) => {
+    const originalExercise = EXERCISES.find(ex => ex.name === originalName);
+    if (!originalExercise || repetitionsPerSet < 1) return;
+
+    const currentSettings = state.customSettings[originalName] || {
+      mode: originalExercise.mode,
+      sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
+      timePerSet: originalExercise.timePerSet,
+      standardRestSeconds: originalExercise.standardRestSeconds,
+      longRestSeconds: originalExercise.longRestSeconds,
+    };
+
+    setCustomSettings(originalName, { ...currentSettings, repetitionsPerSet });
   }, [state.customSettings, setCustomSettings]);
 
   // Set time per set (for time mode)
@@ -140,6 +161,7 @@ export function useExerciseCustomization() {
     const currentSettings = state.customSettings[originalName] || {
       mode: originalExercise.mode,
       sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
       timePerSet: originalExercise.timePerSet,
       standardRestSeconds: originalExercise.standardRestSeconds,
       longRestSeconds: originalExercise.longRestSeconds,
@@ -156,6 +178,7 @@ export function useExerciseCustomization() {
     const currentSettings = state.customSettings[originalName] || {
       mode: originalExercise.mode,
       sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
       timePerSet: originalExercise.timePerSet,
       standardRestSeconds: originalExercise.standardRestSeconds,
       longRestSeconds: originalExercise.longRestSeconds,
@@ -172,6 +195,7 @@ export function useExerciseCustomization() {
     const currentSettings = state.customSettings[originalName] || {
       mode: originalExercise.mode,
       sets: originalExercise.sets,
+      repetitionsPerSet: originalExercise.repetitionsPerSet,
       timePerSet: originalExercise.timePerSet,
       standardRestSeconds: originalExercise.standardRestSeconds,
       longRestSeconds: originalExercise.longRestSeconds,
@@ -201,6 +225,7 @@ export function useExerciseCustomization() {
       ...originalExercise,
       mode: customSettings.mode,
       sets: customSettings.sets,
+      repetitionsPerSet: customSettings.repetitionsPerSet,
       timePerSet: customSettings.timePerSet,
       standardRestSeconds: customSettings.standardRestSeconds,
       longRestSeconds: customSettings.longRestSeconds,
@@ -280,6 +305,7 @@ export function useExerciseCustomization() {
     // Settings actions
     setExerciseMode,
     setSets,
+    setRepetitionsPerSet,
     setTimePerSet,
     setStandardRest,
     setLongRest,

@@ -38,8 +38,8 @@ export function CheatPopup({
   };
 
   const cheatMessage = cheatType === 'motion'
-    ? 'Phone movement detected!'
-    : 'App was minimized!';
+    ? 'Mouvement du téléphone détecté!'
+    : 'Application mise en arrière-plan!';
 
   const handleUseFreeze = () => {
     if (process.env.EXPO_OS === "ios") {
@@ -80,7 +80,7 @@ export function CheatPopup({
                 onPress={handleUseFreeze}
                 style={[styles.button, { backgroundColor: colors.freeze }]}
               >
-                <ThemedText style={styles.buttonLabel}>❄️ Freeze</ThemedText>
+                <ThemedText style={styles.buttonLabel}>❄️ Geler</ThemedText>
               </Pressable>
             )}
 
@@ -88,7 +88,7 @@ export function CheatPopup({
               onPress={handleResetStreak}
               style={[styles.button, { backgroundColor: colors.danger }]}
             >
-              <ThemedText style={styles.buttonLabel}>💥 Reset</ThemedText>
+              <ThemedText style={styles.buttonLabel}>💥 Réinitialiser</ThemedText>
             </Pressable>
           </View>
 

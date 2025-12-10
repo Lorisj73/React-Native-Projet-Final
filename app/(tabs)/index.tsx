@@ -1,15 +1,26 @@
-import { StyleSheet, Pressable, View } from "react-native";
+import { ColdStreakDisplay } from "@/components/cold-streak-display";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { WorkoutCalendar } from "@/components/workout-calendar";
-import { ColdStreakDisplay } from "@/components/cold-streak-display";
-import { CheatPopup } from "@/components/cheat-popup";
-import { useWorkoutSession } from "@/hooks/workout";
-import { useMemo, useState, useEffect } from "react";
+import { WorkoutHistoryModal } from "@/components/workout-history-modal";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useTodaySessions } from "@/hooks/use-today-sessions";
+import { useWorkoutSession } from "@/hooks/workout";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
+import { useMemo, useState, useEffect, useCallback } from "react";
+import { Pressable, ScrollView, StyleSheet, TextInput, View, Modal } from "react-native";
+import { useFocusEffect } from "expo-router";
 
 export default function HomeScreen() {
+  const todaySessions = useTodaySessions();
+  
+  // Refresh today's sessions when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      todaySessions.refresh();
+    }, [todaySessions.refresh])
+  );
+  
   const {
     phase,
     displayTitle,
@@ -20,6 +31,7 @@ export default function HomeScreen() {
     canCompleteSet,
     startSession,
     continueSet,
+    skipRest,
     exercises,
     completedExercisesCount,
     totalExercises,
@@ -27,34 +39,57 @@ export default function HomeScreen() {
     stopSession,
     streak,
     countdownRemaining,
-    isPhoneMoving,
-    cheatCount,
-    cheatMessage,
-    isCurrentlyCheating,
-    antiCheatActive,
-    delayActive,
-    getCheatStats,
+    comments,
+    setGlobalComment,
+    setExerciseComment,
+    summary,
     coldStreakPoints,
     coldStreakConsecutiveDays,
     coldStreakCanRestore,
     coldStreakDaysUntilNext,
     restoreStreak,
-    showCheatPopup,
-    pendingCheat,
-    pauseWorkout,
-    resumeWorkout,
-    handleCheatUseFreeze,
-    handleCheatResetStreak,
-    closeCheatPopup,
-    resetStreak,
     currentExercise,
-  } = useWorkoutSession();
+    sessionType,
+    currentReps,
+    targetReps,
+    incrementReps,
+  } = useWorkoutSession({
+    exercises: todaySessions.selectedSession?.exercises,
+    sessionType: todaySessions.selectedSession?.type,
+    sessionId: todaySessions.selectedSession?.id,
+  });
 
   // Refresh trigger for calendar when workout is completed
   const [calendarRefresh, setCalendarRefresh] = useState(0);
+  
+  // Modal state for session selection
+  const [showSessionModal, setShowSessionModal] = useState(false);
+  
+  // Modal state for workout history
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
 
   const { colorScheme } = useColorScheme();
   const scheme = colorScheme === "dark" ? "dark" : "light";
+  
+  // Handle session start with automatic selection/modal
+  const handleStartSession = () => {
+    // If multiple sessions today, show modal to choose
+    if (todaySessions.sessions.length > 1) {
+      setShowSessionModal(true);
+    } else {
+      // If one or zero sessions, start directly
+      // (zero sessions will use default exercises via customExercises=undefined)
+      startSession();
+    }
+  };
+  
+  // Start session after selecting from modal
+  const startWithSelectedSession = (sessionId: number) => {
+    todaySessions.setSelectedSessionId(sessionId);
+    setShowSessionModal(false);
+    // Small delay to let state update propagate
+    setTimeout(() => startSession(), 100);
+  };
 
   const primaryTimerText = useMemo(() => {
     if (phase === "countdown") return String(countdownRemaining);
@@ -67,7 +102,7 @@ export default function HomeScreen() {
     }
     if (phase === "rest" || phase === "longRest")
       return formatSeconds(restSecondsRemaining);
-    if (phase === "finished") return "Completed";
+    if (phase === "finished") return "Terminé";
     return "00:00";
   }, [phase, countdownRemaining, activeSeconds, restSecondsRemaining, currentExercise]);
 
@@ -78,62 +113,117 @@ export default function HomeScreen() {
     }
   }, [phase]);
 
-  // Pause workout when cheat popup appears
-  useEffect(() => {
-    if (showCheatPopup && phase !== "paused") {
-      pauseWorkout();
-    }
-  }, [showCheatPopup, phase, pauseWorkout]);
-
-  // Handle cheat popup actions
-  const handleCheatFreeze = async () => {
-    const success = await handleCheatUseFreeze();
-    if (success) {
-      setTimeout(() => resumeWorkout(), 100); // Small delay to ensure popup closes first
-    }
-  };
-
-  const handleCheatReset = async () => {
-    const success = await handleCheatResetStreak();
-    if (success) {
-      await resetStreak(); // Reset streak to 0
-      setTimeout(() => resumeWorkout(), 100); // Small delay to ensure popup closes first
-    }
-  };
-
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.card}>
+      <ScrollView contentContainerStyle={styles.card} keyboardShouldPersistTaps="handled">
         {phase !== "idle" && phase !== "finished" && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Stop session"
+            accessibilityLabel="Arrêter la séance"
             onPress={stopSession}
             style={styles.stopButton}
           >
-            <ThemedText style={styles.stopButtonText}>Stop</ThemedText>
+            <ThemedText style={styles.stopButtonText}>Arrêter</ThemedText>
           </Pressable>
         )}
+        
+        {/* History Button - Show only when idle */}
+        {phase === "idle" && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voir l'historique"
+            onPress={() => {
+              if (process.env.EXPO_OS === "ios") {
+                void impactAsync(ImpactFeedbackStyle.Light);
+              }
+              setShowHistoryModal(true);
+            }}
+            style={[styles.historyButton, { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" }]}
+          >
+            <ThemedText style={styles.historyButtonText}>📊 Historique</ThemedText>
+          </Pressable>
+        )}
+        
+        {/* Today's Sessions Selector */}
+        {phase === "idle" && todaySessions.sessions.length > 0 && (
+          <View style={styles.sessionSelector}>
+            <ThemedText type="defaultSemiBold" style={styles.selectorLabel}>
+              Séances d'aujourd'hui
+            </ThemedText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sessionScrollView}>
+              {todaySessions.sessions.map((session) => (
+                <Pressable
+                  key={session.id}
+                  style={[
+                    styles.sessionPill,
+                    {
+                      backgroundColor: todaySessions.selectedSessionId === session.id
+                        ? scheme === "dark" ? "#3b82f6" : "#2563eb"
+                        : scheme === "dark" ? "#262626" : "#f1f5f9",
+                      borderColor: todaySessions.selectedSessionId === session.id
+                        ? scheme === "dark" ? "#60a5fa" : "#3b82f6"
+                        : scheme === "dark" ? "#404040" : "#e2e8f0",
+                    },
+                  ]}
+                  onPress={() => todaySessions.setSelectedSessionId(session.id)}
+                >
+                  <ThemedText
+                    type="small"
+                    style={[
+                      styles.sessionPillText,
+                      {
+                        color: todaySessions.selectedSessionId === session.id
+                          ? "#ffffff"
+                          : scheme === "dark" ? "#fafafa" : "#0f172a",
+                      },
+                    ]}
+                  >
+                    {session.name}
+                  </ThemedText>
+                  <View
+                    style={[
+                      styles.typeBadge,
+                      {
+                        backgroundColor: todaySessions.selectedSessionId === session.id
+                          ? "rgba(255,255,255,0.2)"
+                          : scheme === "dark" ? "#3b82f6" + "20" : "#2563eb" + "20",
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      style={[
+                        styles.typeBadgeText,
+                        {
+                          color: todaySessions.selectedSessionId === session.id
+                            ? "#ffffff"
+                            : scheme === "dark" ? "#60a5fa" : "#2563eb",
+                        },
+                      ]}
+                    >
+                      {session.type.toUpperCase()}
+                    </ThemedText>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+        
         <View style={styles.streakContainer}>
           <ThemedText type="muted" style={styles.streak}>
-            Streak: {streak} 🔥
+            Série: {streak} 🔥
           </ThemedText>
           <ColdStreakDisplay
             points={coldStreakPoints}
             daysUntilNext={coldStreakDaysUntilNext}
           />
-          {cheatCount > 0 && (
-            <ThemedText style={styles.cheatCountInline}>
-              📊 {cheatCount}
-            </ThemedText>
-          )}
           {coldStreakCanRestore && streak === 0 && (
             <Pressable
               onPress={restoreStreak}
               style={styles.restoreStreakButton}
             >
               <ThemedText style={styles.restoreStreakText}>
-                ❄️ Restore
+                ❄️ Restaurer
               </ThemedText>
             </Pressable>
           )}
@@ -195,7 +285,7 @@ export default function HomeScreen() {
         {phase === "paused" && (
           <View style={styles.pausedIndicator}>
             <ThemedText type="small" style={styles.pausedText}>
-              ⏸️ Paused
+              ⏸️ En pause
             </ThemedText>
           </View>
         )}
@@ -223,47 +313,34 @@ export default function HomeScreen() {
                 </ThemedText>
               </View>
             )}
+            {phase === "active" && currentExercise.mode === "repetition" && (
+              <View style={styles.repCounterContainer}>
+                <Pressable
+                  style={[
+                    styles.repIncrementButton,
+                    { backgroundColor: scheme === "dark" ? "#3b82f6" : "#2563eb" }
+                  ]}
+                  onPress={incrementReps}
+                >
+                  <ThemedText style={styles.repButtonText}>
+                    {currentReps}
+                  </ThemedText>
+                  <ThemedText style={styles.repButtonSubtext}>
+                    / {targetReps}
+                  </ThemedText>
+                </Pressable>
+                <ThemedText type="small" style={styles.repHint}>
+                  Appuyez pour compter
+                </ThemedText>
+              </View>
+            )}
           </View>
         )}
 
         {phase === "active" && (
           <View style={styles.subtitleContainer}>
             <ThemedText type="muted" style={styles.subtitle}>
-              Set {currentSet} of {totalSets}
-            </ThemedText>
-            {currentExercise.mode === "repetition" && (
-              <ThemedText type="small" style={styles.exerciseModeHint}>
-                Complete when ready
-              </ThemedText>
-            )}
-          </View>
-        )}
-
-        {/* Anti-Cheat Detection Status */}
-        {antiCheatActive && (phase === "active" || phase === "countdown") && (
-          <View style={styles.antiCheatContainer}>
-            <View style={styles.cheatStatus}>
-              <View style={[
-                styles.cheatIndicator,
-                !delayActive ? styles.cheatIndicatorWaiting :
-                isCurrentlyCheating ? styles.cheatIndicatorActive : styles.cheatIndicatorNormal
-              ]} />
-              {cheatCount > 0 && (
-                <ThemedText type="small" style={styles.cheatCountText}>
-                  {cheatCount}
-                </ThemedText>
-              )}
-            </View>
-          </View>
-        )}
-
-
-
-        {/* Cheat Statistics - Show when workout is finished */}
-        {phase === "finished" && cheatCount > 0 && (
-          <View style={styles.cheatSummary}>
-            <ThemedText type="small" style={styles.cheatSummaryTitle}>
-              📊 {cheatCount} • {getCheatStats().motionCheats}M • {getCheatStats().appBackgroundCheats}B
+              Série {currentSet} sur {totalSets}
             </ThemedText>
           </View>
         )}
@@ -272,20 +349,28 @@ export default function HomeScreen() {
 
         <View style={styles.buttonsRow}>
           {phase === "idle" && (
-            <ActionButton label="Start" onPress={startSession} variant="primary" />
+            <ActionButton label="Commencer" onPress={handleStartSession} variant="primary" />
           )}
 
           {phase === "active" && canCompleteSet && (
             <ActionButton
-              label="Continue"
+              label="Continuer"
               onPress={continueSet}
               variant="primary"
             />
           )}
 
+          {(phase === "rest" || phase === "longRest") && (
+            <ActionButton
+              label="Passer le repos"
+              onPress={skipRest}
+              variant="secondary"
+            />
+          )}
+
           {phase === "finished" && (
             <ActionButton
-              label="Restart"
+              label="Recommencer"
               onPress={restartSession}
               variant="secondary"
             />
@@ -301,16 +386,126 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Cheat Popup */}
-        <CheatPopup
-          visible={showCheatPopup}
-          cheatType={pendingCheat?.type || 'motion'}
-          canUseFreeze={coldStreakCanRestore}
-          onUseFreeze={handleCheatFreeze}
-          onResetStreak={handleCheatReset}
-          onClose={closeCheatPopup}
+          {phase === "finished" && (
+            <View style={styles.summaryCard}>
+              <ThemedText type="defaultSemiBold">Récapitulatif</ThemedText>
+              <ThemedText type="small">Durée: {formatSeconds(summary.sessionDurationSeconds)}</ThemedText>
+              <ThemedText type="small">Temps actif: {formatSeconds(summary.activeSecondsTotal)}</ThemedText>
+              <ThemedText type="small">Exercices: {summary.completedExercises}/{summary.totalExercises}</ThemedText>
+              <ThemedText type="small">Sets: {summary.completedSets}/{summary.totalSets}</ThemedText>
+            </View>
+          )}
+
+          {phase === "finished" && (
+            <View style={styles.commentsSection}>
+              <ThemedText type="defaultSemiBold">Commentaires</ThemedText>
+              <TextInput
+                style={[styles.commentInput, scheme === "dark" ? styles.commentInputDark : undefined]}
+                placeholder="Commentaire global"
+                placeholderTextColor={scheme === "dark" ? "#9ca3af" : "#6b7280"}
+                value={comments.globalComment}
+                onChangeText={setGlobalComment}
+                multiline
+              />
+              {exercises.map((ex) => (
+                <View key={ex.index} style={styles.commentItem}>
+                  <ThemedText type="small" style={styles.commentLabel}>{ex.name}</ThemedText>
+                  <TextInput
+                    style={[styles.commentInput, scheme === "dark" ? styles.commentInputDark : undefined]}
+                    placeholder="Ton feedback sur cet exercice"
+                    placeholderTextColor={scheme === "dark" ? "#9ca3af" : "#6b7280"}
+                    value={comments.exerciseComments[String(ex.index)] ?? ""}
+                    onChangeText={(text) => setExerciseComment(ex.index, text)}
+                    multiline
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+
+        </ScrollView>
+        
+        {/* Modal de sélection de séance */}
+        <Modal
+          visible={showSessionModal}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setShowSessionModal(false)}
+        >
+          <Pressable 
+            style={styles.modalOverlay}
+            onPress={() => setShowSessionModal(false)}
+          >
+            <Pressable 
+              style={[styles.modalContent, { backgroundColor: scheme === "dark" ? "#1a1a1a" : "#ffffff" }]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <ThemedText type="title" style={styles.modalTitle}>
+                Choisir une séance
+              </ThemedText>
+              <ThemedText type="small" style={styles.modalSubtitle}>
+                Plusieurs séances sont prévues aujourd'hui
+              </ThemedText>
+              
+              <View style={styles.modalSessionList}>
+                {todaySessions.sessions.map((session) => (
+                  <Pressable
+                    key={session.id}
+                    style={[
+                      styles.modalSessionItem,
+                      {
+                        backgroundColor: scheme === "dark" ? "#262626" : "#f1f5f9",
+                        borderColor: scheme === "dark" ? "#404040" : "#e2e8f0",
+                      }
+                    ]}
+                    onPress={() => {
+                      if (process.env.EXPO_OS === "ios") {
+                        void impactAsync(ImpactFeedbackStyle.Light);
+                      }
+                      startWithSelectedSession(session.id);
+                    }}
+                  >
+                    <View style={styles.modalSessionHeader}>
+                      <ThemedText type="defaultSemiBold">{session.name}</ThemedText>
+                      <View
+                        style={[
+                          styles.modalTypeBadge,
+                          { backgroundColor: scheme === "dark" ? "#3b82f6" + "30" : "#2563eb" + "20" }
+                        ]}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.modalTypeBadgeText,
+                            { color: scheme === "dark" ? "#60a5fa" : "#2563eb" }
+                          ]}
+                        >
+                          {session.type}
+                        </ThemedText>
+                      </View>
+                    </View>
+                    <ThemedText type="small" style={styles.modalSessionExercises}>
+                      {session.exercises.length} exercice{session.exercises.length > 1 ? 's' : ''}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+              
+              <Pressable
+                style={[styles.modalCancelButton, { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" }]}
+                onPress={() => setShowSessionModal(false)}
+              >
+                <ThemedText>Annuler</ThemedText>
+              </Pressable>
+            </Pressable>
+          </Pressable>
+        </Modal>
+        
+        {/* Workout History Modal */}
+        <WorkoutHistoryModal
+          visible={showHistoryModal}
+          onClose={() => setShowHistoryModal(false)}
+          colorScheme={scheme}
         />
-      </View>
     </ThemedView>
   );
 }
@@ -481,45 +676,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#ef4444",
   },
-  antiCheatContainer: {
-    alignItems: "center",
+  historyButton: {
+    alignSelf: "flex-end",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8,
   },
-  cheatStatus: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  cheatIndicator: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  cheatIndicatorActive: {
-    backgroundColor: "#ef4444",
-  },
-  cheatIndicatorNormal: {
-    backgroundColor: "#22c55e",
-  },
-  cheatIndicatorWaiting: {
-    backgroundColor: "#f59e0b",
-  },
-  cheatCountText: {
-    fontSize: 10,
+  historyButtonText: {
+    fontSize: 15,
     fontWeight: "600",
-    color: "#ef4444",
-  },
-  cheatSummary: {
-    alignItems: "center",
-  },
-  cheatSummaryTitle: {
-    color: "#ef4444",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  cheatCountInline: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#ef4444",
   },
   pausedIndicator: {
     alignItems: "center",
@@ -535,6 +702,75 @@ const styles = StyleSheet.create({
     marginHorizontal: -8,
   },
 
+  summaryCard: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: "#0f172a10",
+    gap: 4,
+  },
+
+  commentsSection: {
+    marginTop: 12,
+    gap: 8,
+  },
+  commentItem: {
+    marginTop: 8,
+    gap: 6,
+  },
+  commentLabel: {
+    opacity: 0.8,
+  },
+  commentInput: {
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 48,
+    color: "#0f172a",
+    backgroundColor: "#ffffff",
+  },
+  commentInputDark: {
+    borderColor: "#334155",
+    color: "#e2e8f0",
+    backgroundColor: "#0f172a",
+  },
+
+  sessionSelector: {
+    marginBottom: 16,
+    gap: 8,
+  },
+  selectorLabel: {
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  sessionScrollView: {
+    flexGrow: 0,
+  },
+  sessionPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginRight: 10,
+    borderWidth: 1.5,
+    gap: 6,
+  },
+  sessionPillText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  typeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+  },
+  typeBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  
   streakContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -551,6 +787,101 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 11,
     fontWeight: "600",
+  },
+  
+  repCounterContainer: {
+    alignItems: "center",
+    gap: 12,
+    marginTop: 8,
+  },
+  repIncrementButton: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  repButtonText: {
+    fontSize: 56,
+    fontWeight: "700",
+    color: "#ffffff",
+    lineHeight: 60,
+  },
+  repButtonSubtext: {
+    fontSize: 24,
+    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.85)",
+    marginTop: -4,
+  },
+  repHint: {
+    fontSize: 13,
+    opacity: 0.7,
+    fontStyle: "italic",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  modalTitle: {
+    fontSize: 24,
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    opacity: 0.7,
+    marginBottom: 20,
+  },
+  modalSessionList: {
+    gap: 12,
+    marginBottom: 20,
+  },
+  modalSessionItem: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  modalSessionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  modalTypeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  modalTypeBadgeText: {
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "uppercase",
+  },
+  modalSessionExercises: {
+    opacity: 0.7,
+  },
+  modalCancelButton: {
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
   },
 
 });

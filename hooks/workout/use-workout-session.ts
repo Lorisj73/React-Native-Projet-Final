@@ -1,31 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ACTIVE_MIN_SECONDS_BEFORE_ACTION,
-  EXERCISES,
-  SessionState,
-  WorkoutPhase,
-  COUNTDOWN_SECONDS,
-  STREAK_KEY,
-  LAST_DONE_KEY,
-} from "./types";
-import {
-  clearTodayProgress,
-  loadDailyProgress,
-  loadStreak,
-  saveDailyProgress,
-  updateStreakOnCompletion,
-} from "./persistence";
-import {
-  ImpactFeedbackStyle,
-  impactAsync,
-  notificationAsync,
-  NotificationFeedbackType,
+    impactAsync,
+    ImpactFeedbackStyle,
+    notificationAsync,
+    NotificationFeedbackType,
 } from "expo-haptics";
-import { useAntiCheat } from "../sensors";
-import { useRestDaySettings } from "../use-rest-day-settings";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useColdStreak } from "../use-cold-streak";
 import { useExerciseCustomization } from "../use-exercise-customization";
+import { useRestDaySettings } from "../use-rest-day-settings";
+import {
+    clearTodayProgress,
+    loadCommentsForDate,
+    loadDailyProgress,
+    loadStreak,
+    saveCommentsForDate,
+    saveDailyProgress,
+    saveWorkoutHistory,
+    updateWorkoutHistory,
+    saveWorkoutSet,
+    updateStreakOnCompletion,
+} from "./persistence";
+import {
+    ACTIVE_MIN_SECONDS_BEFORE_ACTION,
+    COUNTDOWN_SECONDS,
+    EXERCISES,
+    LAST_DONE_KEY,
+    SessionState,
+    STREAK_KEY,
+    WorkoutComments,
+    WorkoutPhase,
+    type WorkoutExercise,
+} from "./types";
+
+export type SessionType = 'standard' | 'amrap' | 'hiit' | 'emom';
+
+export interface UseWorkoutSessionOptions {
+  exercises?: readonly WorkoutExercise[];
+  sessionType?: SessionType;
+  sessionId?: number;
+}
 
 /**
  * Main workout session hook.
@@ -35,9 +49,18 @@ import { useExerciseCustomization } from "../use-exercise-customization";
  * - Orchestrate workout state machine (idle -> active -> rest/longRest -> finished)
  * - Persist per-day exercise completion
  * - Handle streak tracking (Duolingo-style)
+ * - Support different session types (standard, AMRAP, HIIT, EMOM)
  * - Minimal, extensible, testable
  */
-export function useWorkoutSession() {
+export function useWorkoutSession(options: UseWorkoutSessionOptions = {}) {
+  const {
+    exercises: customExercises,
+    sessionType = 'standard',
+    sessionId = null,
+  } = options;
+
+  // Use custom exercises or fallback to default EXERCISES
+  const CURRENT_EXERCISES = customExercises ?? EXERCISES;
   // Loading status flags
   const [progressLoaded, setProgressLoaded] = useState(false);
   const [streakLoaded, setStreakLoaded] = useState(false);
@@ -47,6 +70,19 @@ export function useWorkoutSession() {
   const [lastCompletedDate, setLastCompletedDate] = useState<string | null>(
     null
   );
+
+  // Comments
+  const [comments, setComments] = useState<WorkoutComments>({
+    globalComment: "",
+    exerciseComments: {},
+  });
+
+  // Summary metrics
+  const [totalActiveSeconds, setTotalActiveSeconds] = useState(0);
+  const [totalSetsCompleted, setTotalSetsCompleted] = useState(0);
+  const [sessionStartAt, setSessionStartAt] = useState<number | null>(null);
+  const [sessionEndAt, setSessionEndAt] = useState<number | null>(null);
+  const [workoutHistoryId, setWorkoutHistoryId] = useState<number | null>(null);
 
   // Core session runtime state
   const [state, setState] = useState<SessionState>({
@@ -59,15 +95,11 @@ export function useWorkoutSession() {
     completedExerciseIndexes: [],
   });
 
-  const intervalRef = useRef<number | null>(null);
+  // Repetition counter for repetition mode exercises
+  const [currentReps, setCurrentReps] = useState(0);
+  const [targetReps, setTargetReps] = useState(0);
 
-  // Anti-cheat system for motion and app state detection
-  const antiCheat = useAntiCheat({
-    enableMotionDetection: true,
-    enableAppStateDetection: true,
-    motionThreshold: 0.3,
-    resetOnSessionStart: true,
-  });
+  const intervalRef = useRef<number | null>(null);
 
   // Rest day settings for streak calculation
   const restDaySettings = useRestDaySettings();
@@ -93,15 +125,18 @@ export function useWorkoutSession() {
   }, [coldStreak]);
 
   // Derived computed values using effective exercises (with customizations)
-  const currentExerciseBase = EXERCISES[state.currentExerciseIndex];
+  const currentExerciseBase = CURRENT_EXERCISES[state.currentExerciseIndex];
   const currentExercise = exerciseCustomization.getEffectiveExercise(currentExerciseBase.name);
   const isLastSet = state.currentSet === currentExercise.sets;
   const isLastExercise =
-    state.currentExerciseIndex === EXERCISES.length - 1;
+    state.currentExerciseIndex === CURRENT_EXERCISES.length - 1;
+  
+  // For repetition mode: can complete only when target reps reached
+  // For time mode: can complete when time elapsed
   const canCompleteSet =
     state.phase === "active" &&
     (currentExercise.mode === "repetition"
-      ? state.activeSeconds >= ACTIVE_MIN_SECONDS_BEFORE_ACTION
+      ? currentReps >= targetReps
       : currentExercise.timePerSet
         ? state.activeSeconds >= currentExercise.timePerSet
         : state.activeSeconds >= ACTIVE_MIN_SECONDS_BEFORE_ACTION);
@@ -115,13 +150,13 @@ export function useWorkoutSession() {
       const indexes = await loadDailyProgress();
       if (!mounted) return;
 
-      if (indexes.length === EXERCISES.length) {
+      if (indexes.length === CURRENT_EXERCISES.length) {
         // Entire workout already done today
         setState((prev) => ({
           ...prev,
           phase: "finished",
           completedExerciseIndexes: indexes,
-          currentExerciseIndex: EXERCISES.length - 1,
+          currentExerciseIndex: CURRENT_EXERCISES.length - 1,
         }));
       } else {
         setState((prev) => ({
@@ -131,6 +166,19 @@ export function useWorkoutSession() {
         }));
       }
       setProgressLoaded(true);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Load comments for today
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const loaded = await loadCommentsForDate();
+      if (!mounted) return;
+      setComments(loaded);
     })();
     return () => {
       mounted = false;
@@ -174,15 +222,55 @@ export function useWorkoutSession() {
     );
     setStreak(result.streak);
     setLastCompletedDate(result.lastCompletedDate);
-  }, [lastCompletedDate, streak, restDaySettings.settings.restDay, restDaySettings.settings.isEnabled, coldStreak.recordWorkout]);
+
+    // Update workout history with final statistics
+    if (workoutHistoryId !== null && sessionStartAt && sessionEndAt) {
+      try {
+        await updateWorkoutHistory(workoutHistoryId, {
+          endTime: new Date(sessionEndAt).toISOString(),
+          totalDurationSeconds: Math.floor((sessionEndAt - sessionStartAt) / 1000),
+          activeDurationSeconds: totalActiveSeconds,
+          totalSetsCompleted: totalSetsCompleted,
+        });
+      } catch (error) {
+        console.error('Failed to update workout history:', error);
+      }
+    }
+  }, [lastCompletedDate, streak, restDaySettings.settings.restDay, restDaySettings.settings.isEnabled, coldStreak.recordWorkout, sessionStartAt, sessionEndAt, totalActiveSeconds, totalSetsCompleted, workoutHistoryId]);
 
   /* -------------------- Actions -------------------- */
 
   const countdownAnchorRef = useRef<number | null>(null);
   const activeAnchorRef = useRef<number | null>(null);
 
-  const startSession = useCallback(() => {
-    countdownAnchorRef.current = Date.now();
+  const startSession = useCallback(async () => {
+    const startTime = Date.now();
+    countdownAnchorRef.current = startTime;
+    setSessionStartAt(startTime);
+    setSessionEndAt(null);
+    setTotalActiveSeconds(0);
+    setTotalSetsCompleted(0);
+    
+    // Create workout history entry immediately at start
+    try {
+      const historyId = await saveWorkoutHistory({
+        sessionId: sessionId,
+        completedDate: new Date().toISOString().split('T')[0],
+        startTime: new Date(startTime).toISOString(),
+        endTime: new Date(startTime).toISOString(), // Will be updated at end
+        totalDurationSeconds: 0,
+        activeDurationSeconds: 0,
+        totalSetsCompleted: 0,
+      });
+      setWorkoutHistoryId(historyId);
+    } catch (error) {
+      console.error('Failed to create workout history:', error);
+    }
+    
+    // Initialize reps counter
+    setCurrentReps(0);
+    const firstExercise = exerciseCustomization.getEffectiveExercise(CURRENT_EXERCISES[0].name);
+    setTargetReps(firstExercise.repetitionsPerSet || 10); // Use exercise's repetitionsPerSet or default to 10
     setState((prev) => ({
       ...prev,
       phase: "countdown",
@@ -191,9 +279,7 @@ export function useWorkoutSession() {
       restSecondsRemaining: 0,
       countdownRemaining: COUNTDOWN_SECONDS,
     }));
-    // Start anti-cheat monitoring when session starts
-    void antiCheat.startMonitoring();
-  }, [antiCheat]);
+  }, [exerciseCustomization, CURRENT_EXERCISES, sessionId]);
 
   const restartSession = useCallback(() => {
     // Reset + clear stored progress (full restart)
@@ -207,6 +293,11 @@ export function useWorkoutSession() {
       completedExerciseIndexes: [],
     });
     void clearTodayProgress();
+    setTotalActiveSeconds(0);
+    setTotalSetsCompleted(0);
+    setSessionStartAt(null);
+    setSessionEndAt(null);
+    setWorkoutHistoryId(null);
   }, []);
 
   const stopSession = useCallback(() => {
@@ -219,10 +310,50 @@ export function useWorkoutSession() {
       restSecondsRemaining: 0,
       countdownRemaining: 0,
     }));
-    // Stop anti-cheat monitoring when session stops
-    antiCheat.stopMonitoring();
     // On ne touche pas au stockage: l'utilisateur pourra reprendre
-  }, [antiCheat]);
+    setTotalActiveSeconds(0);
+    setTotalSetsCompleted(0);
+    setSessionStartAt(null);
+    setSessionEndAt(null);
+  }, []);
+
+  // Skip current rest/long rest and continue immediately
+  const skipRest = useCallback(() => {
+    setState((prev) => {
+      if (prev.phase === "rest") {
+        activeAnchorRef.current = Date.now();
+        // Reset reps counter for new set
+        setCurrentReps(0);
+        const nextExercise = exerciseCustomization.getEffectiveExercise(CURRENT_EXERCISES[prev.currentExerciseIndex].name);
+        setTargetReps(nextExercise.repetitionsPerSet || 10); // Use exercise's repetitionsPerSet
+        return {
+          ...prev,
+          phase: "active",
+          currentSet: prev.currentSet + 1,
+          activeSeconds: 0,
+          restSecondsRemaining: 0,
+        };
+      }
+
+      if (prev.phase === "longRest") {
+        activeAnchorRef.current = Date.now();
+        // Reset reps counter for new exercise
+        setCurrentReps(0);
+        const nextExercise = exerciseCustomization.getEffectiveExercise(CURRENT_EXERCISES[prev.currentExerciseIndex + 1].name);
+        setTargetReps(nextExercise.repetitionsPerSet || 10); // Use exercise's repetitionsPerSet
+        return {
+          ...prev,
+          phase: "active",
+          currentExerciseIndex: prev.currentExerciseIndex + 1,
+          currentSet: 1,
+          activeSeconds: 0,
+          restSecondsRemaining: 0,
+        };
+      }
+
+      return prev;
+    });
+  }, [exerciseCustomization, CURRENT_EXERCISES]);
 
   const markExerciseCompleted = useCallback(
     async (exerciseIndex: number) => {
@@ -237,7 +368,25 @@ export function useWorkoutSession() {
   );
 
   const transitionAfterSet = useCallback(
-    (finishedSetNumber: number) => {
+    async (finishedSetNumber: number) => {
+      setTotalSetsCompleted((prev) => prev + 1);
+      
+      // Save the completed set to database if we have a workoutHistoryId
+      if (workoutHistoryId !== null) {
+        try {
+          await saveWorkoutSet({
+            workoutHistoryId,
+            exerciseId: currentExercise.id,
+            setNumber: finishedSetNumber,
+            durationSeconds: currentExercise.mode === 'time' ? state.activeSeconds : undefined,
+            reps: currentExercise.mode === 'repetition' ? currentReps : undefined,
+            completedAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          console.error('Failed to save workout set:', error);
+        }
+      }
+      
       const lastSetNow = finishedSetNumber === currentExercise.sets;
       if (lastSetNow) {
         void markExerciseCompleted(state.currentExerciseIndex);
@@ -251,8 +400,7 @@ export function useWorkoutSession() {
             restSecondsRemaining: 0,
             activeSeconds: 0,
           }));
-          // Stop anti-cheat monitoring when workout is finished
-          antiCheat.stopMonitoring();
+          setSessionEndAt(Date.now());
           void finalizeDayIfNeeded();
         } else {
           if (process.env.EXPO_OS === "ios") {
@@ -283,10 +431,15 @@ export function useWorkoutSession() {
       currentExercise.longRestSeconds,
       currentExercise.standardRestSeconds,
       currentExercise.sets,
+      currentExercise.id,
+      currentExercise.mode,
       isLastExercise,
       markExerciseCompleted,
       finalizeDayIfNeeded,
       state.currentExerciseIndex,
+      state.activeSeconds,
+      workoutHistoryId,
+      currentReps,
     ]
   );
 
@@ -297,6 +450,15 @@ export function useWorkoutSession() {
     }
     transitionAfterSet(state.currentSet);
   }, [canCompleteSet, state.phase, state.currentSet, transitionAfterSet]);
+
+  // Increment repetitions counter (for repetition mode)
+  const incrementReps = useCallback(() => {
+    if (state.phase !== "active" || currentExercise.mode !== "repetition") return;
+    if (process.env.EXPO_OS === "ios") {
+      void impactAsync(ImpactFeedbackStyle.Light);
+    }
+    setCurrentReps(prev => prev + 1);
+  }, [state.phase, currentExercise.mode]);
 
   /* -------------------- Timer Side Effects -------------------- */
 
@@ -324,6 +486,13 @@ export function useWorkoutSession() {
       }, 100);
     }
   }, [state.phase, state.activeSeconds, state.currentSet, currentExercise.mode, currentExercise.timePerSet, transitionAfterSet]);
+
+  // Update targetReps when currentExercise changes (including when settings are updated)
+  useEffect(() => {
+    if (currentExercise.mode === 'repetition') {
+      setTargetReps(currentExercise.repetitionsPerSet || 10);
+    }
+  }, [currentExercise.mode, currentExercise.repetitionsPerSet]);
 
   useEffect(() => {
     clearTimer();
@@ -391,6 +560,10 @@ export function useWorkoutSession() {
           const elapsedSeconds = Math.floor(elapsedMs / 1000);
 
           if (elapsedSeconds !== prev.activeSeconds) {
+            const delta = Math.max(0, elapsedSeconds - prev.activeSeconds);
+            if (delta > 0) {
+              setTotalActiveSeconds((t) => t + delta);
+            }
             return { ...prev, activeSeconds: elapsedSeconds };
           }
           return prev;
@@ -424,6 +597,7 @@ export function useWorkoutSession() {
                 if (process.env.EXPO_OS === "ios") {
                   void notificationAsync(NotificationFeedbackType.Success);
                 }
+                setSessionEndAt(Date.now());
                 return {
                   ...prev,
                   phase: "finished",
@@ -538,7 +712,7 @@ export function useWorkoutSession() {
 
   const exercisesProgress = useMemo(
     () =>
-      EXERCISES.map((ex, i) => {
+      CURRENT_EXERCISES.map((ex, i) => {
         const effectiveExercise = exerciseCustomization.getEffectiveExercise(ex.name);
         return {
           name: exerciseCustomization.getDisplayName(ex.name),
@@ -550,8 +724,63 @@ export function useWorkoutSession() {
           current: i === state.currentExerciseIndex && state.phase !== "finished",
         };
       }),
-    [state.completedExerciseIndexes, state.currentExerciseIndex, state.phase, exerciseCustomization]
+    [state.completedExerciseIndexes, state.currentExerciseIndex, state.phase, exerciseCustomization, CURRENT_EXERCISES]
   );
+
+  const totalSetsPlanned = useMemo(
+    () =>
+      CURRENT_EXERCISES.reduce((acc, ex) => {
+        const effective = exerciseCustomization.getEffectiveExercise(ex.name);
+        return acc + (effective.sets ?? ex.sets);
+      }, 0),
+    [exerciseCustomization, CURRENT_EXERCISES]
+  );
+
+  const completedExercisesCount = state.completedExerciseIndexes.length;
+
+  const sessionDurationSeconds = useMemo(() => {
+    if (!sessionStartAt) return 0;
+    const end = sessionEndAt ?? Date.now();
+    return Math.max(0, Math.floor((end - sessionStartAt) / 1000));
+  }, [sessionStartAt, sessionEndAt]);
+
+  const summary = useMemo(
+    () => ({
+      totalExercises: CURRENT_EXERCISES.length,
+      completedExercises: completedExercisesCount,
+      totalSets: totalSetsPlanned,
+      completedSets: totalSetsCompleted,
+      activeSecondsTotal: totalActiveSeconds,
+      sessionDurationSeconds,
+    }),
+    [completedExercisesCount, totalSetsPlanned, totalSetsCompleted, totalActiveSeconds, sessionDurationSeconds, CURRENT_EXERCISES]
+  );
+
+  const setGlobalComment = useCallback((text: string) => {
+    setComments((prev) => {
+      const next = { ...prev, globalComment: text };
+      if (workoutHistoryId) {
+        void saveCommentsForDate(workoutHistoryId, next);
+      }
+      return next;
+    });
+  }, [workoutHistoryId]);
+
+  const setExerciseComment = useCallback((exerciseIndex: number, text: string) => {
+    setComments((prev) => {
+      const next = {
+        ...prev,
+        exerciseComments: {
+          ...prev.exerciseComments,
+          [exerciseIndex]: text,
+        },
+      };
+      if (workoutHistoryId) {
+        void saveCommentsForDate(workoutHistoryId, next);
+      }
+      return next;
+    });
+  }, [workoutHistoryId]);
 
   /* -------------------- Public API -------------------- */
 
@@ -568,37 +797,33 @@ export function useWorkoutSession() {
     displayTitle,
     isLastExercise,
     exercises: exercisesProgress,
-    completedExercisesCount: state.completedExerciseIndexes.length,
-    totalExercises: EXERCISES.length,
+    completedExercisesCount,
+    totalExercises: CURRENT_EXERCISES.length,
+    sessionType,
     streak,
     countdownRemaining: state.countdownRemaining,
-    // Anti-cheat detection
-    isPhoneMoving: antiCheat.isPhoneMoving,
-    cheatCount: antiCheat.cheatCount,
-    cheatMessage: antiCheat.cheatMessage,
-    isCurrentlyCheating: antiCheat.isCurrentlyCheating,
-    antiCheatActive: antiCheat.isActive,
-    delayActive: antiCheat.delayActive,
+    // Repetition mode
+    currentReps,
+    targetReps,
     // Cold streak system
     coldStreakPoints: coldStreak.points,
     coldStreakConsecutiveDays: coldStreak.consecutiveDays,
     coldStreakCanRestore: coldStreak.canRestoreStreak,
     coldStreakDaysUntilNext: coldStreak.daysUntilNextPoint,
-    // Cheat popup
-    showCheatPopup: antiCheat.showCheatPopup,
-    pendingCheat: antiCheat.pendingCheat,
     // Actions
     startSession,
     continueSet,
+    incrementReps,
     restartSession,
     stopSession,
+    skipRest,
     pauseWorkout,
     resumeWorkout,
-    getCheatStats: antiCheat.getCheatStats,
     restoreStreak: coldStreak.useStreakRestore,
-    handleCheatUseFreeze: antiCheat.handleUseFreeze,
-    handleCheatResetStreak: antiCheat.handleResetStreak,
-    closeCheatPopup: antiCheat.closeCheatPopup,
     resetStreak,
+    comments,
+    setGlobalComment,
+    setExerciseComment,
+    summary,
   };
 }

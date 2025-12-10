@@ -84,17 +84,17 @@ export default React.memo(function SettingsScreen() {
   const themeOptions: ThemeOption[] = [
     {
       id: "system",
-      label: "System",
+      label: "Système",
       icon: "⚙️",
     },
     {
       id: "light",
-      label: "Light",
+      label: "Clair",
       icon: "☀️",
     },
     {
       id: "dark",
-      label: "Dark",
+      label: "Sombre",
       icon: "🌙",
     },
   ];
@@ -129,7 +129,7 @@ export default React.memo(function SettingsScreen() {
         {/* Theme Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-            Appearance
+            Apparence
           </Text>
           <View style={styles.optionsGrid}>
             {themeOptions.map((option) => (
@@ -153,22 +153,22 @@ export default React.memo(function SettingsScreen() {
         {/* Rest Day Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-            Rest Day
+            Jour de repos
           </Text>
           <Text style={[styles.sectionDescription, { color: textSecondary }]}>
-            Choose a day when not exercising won't break your streak.
+            Choisissez un jour où ne pas s'entraîner ne cassera pas votre série.
           </Text>
 
           {/* Enable/Disable Rest Day */}
           <View style={[styles.settingRow, { backgroundColor: cardBackground, borderColor }]}>
             <View style={styles.settingContent}>
               <Text style={[styles.settingLabel, { color: textPrimary }]}>
-                Enable Rest Day
+                Activer le jour de repos
               </Text>
               <Text style={[styles.settingSubtitle, { color: textSecondary }]}>
                 {restDaySettings.settings.isEnabled && restDaySettings.getRestDayName()
-                  ? `Rest day: ${restDaySettings.getRestDayName()}`
-                  : "No rest day set"}
+                  ? `Jour de repos: ${restDaySettings.getRestDayName()}`
+                  : "Aucun jour de repos défini"}
               </Text>
             </View>
             <Switch
@@ -204,10 +204,10 @@ export default React.memo(function SettingsScreen() {
         {/* Exercise Customization Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-            Exercise Settings
+            Paramètres des exercices
           </Text>
           <Text style={[styles.sectionDescription, { color: textSecondary }]}>
-            Customize exercise names, mode, sets, time, and rest periods
+            Personnalisez les noms des exercices, le mode, les séries, le temps et les périodes de repos
           </Text>
 
           <View style={styles.exercisesList}>
@@ -221,6 +221,7 @@ export default React.memo(function SettingsScreen() {
                 onNameChange={(name) => exerciseCustomization.setCustomName(exerciseData.original.name, name)}
                 onModeChange={(mode) => exerciseCustomization.setExerciseMode(exerciseData.original.name, mode)}
                 onSetsChange={(sets) => exerciseCustomization.setSets(exerciseData.original.name, sets)}
+                onRepetitionsPerSetChange={(reps) => exerciseCustomization.setRepetitionsPerSet(exerciseData.original.name, reps)}
                 onTimePerSetChange={(time) => exerciseCustomization.setTimePerSet(exerciseData.original.name, time)}
                 onStandardRestChange={(rest) => exerciseCustomization.setStandardRest(exerciseData.original.name, rest)}
                 onLongRestChange={(rest) => exerciseCustomization.setLongRest(exerciseData.original.name, rest)}
@@ -231,6 +232,20 @@ export default React.memo(function SettingsScreen() {
             ))}
           </View>
 
+          {/* Add Exercise Button */}
+          <HapticPressable
+            hapticStyle={ImpactFeedbackStyle.Light}
+            onPress={() => {
+              // TODO: Implement modal to add custom exercises
+              alert('Fonctionnalité à venir : Ajouter des exercices personnalisés');
+            }}
+            style={[styles.addExerciseButton, { backgroundColor: primary, borderColor: primary }]}
+          >
+            <Text style={[styles.addExerciseText, { color: primaryForeground }]}>
+              + Ajouter un exercice
+            </Text>
+          </HapticPressable>
+
           {/* Global Reset */}
           <HapticPressable
             hapticStyle={ImpactFeedbackStyle.Medium}
@@ -238,7 +253,7 @@ export default React.memo(function SettingsScreen() {
             style={[styles.globalResetButton, { backgroundColor: cardBackground, borderColor }]}
           >
             <Text style={[styles.globalResetText, { color: textSecondary }]}>
-              Reset All Exercise Customizations
+              Réinitialiser toutes les personnalisations
             </Text>
           </HapticPressable>
         </View>
@@ -430,6 +445,19 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  addExerciseButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 16,
+    marginBottom: 8,
+    borderWidth: 2,
+  },
+  addExerciseText: {
+    fontSize: 16,
+    fontWeight: '700',
   },
   bottomPadding: {
     height: 50,
