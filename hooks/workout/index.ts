@@ -5,6 +5,7 @@
  */
 
 export { useWorkoutSession } from "./use-workout-session";
+export { useWorkoutSessionWithStore } from "./use-workout-session-store";
 
 export type {
     CustomExerciseSettings, ExerciseMode, SessionState, WorkoutExercise, WorkoutPhase
