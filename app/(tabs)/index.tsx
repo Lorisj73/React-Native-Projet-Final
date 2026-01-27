@@ -70,7 +70,7 @@ export default function HomeScreen() {
   // Auto-detect reps via accelerometer for EMOM mode
   const repDetection = useRepDetection(
     {
-      threshold: 15, // m/s² - adjust based on exercise intensity
+      threshold: 12, // m/s² - lowered for better detection sensitivity
       cooldownMs: 500, // Minimum 500ms between reps
     },
     incrementReps, // Automatically increment reps on detection
@@ -428,7 +428,7 @@ export default function HomeScreen() {
                       📱 Détection automatique active
                     </ThemedText>
                     <ThemedText type="small" style={styles.autoDetectSubtext}>
-                      Bougez le téléphone pour compter
+                      Magnitude: {repDetection.currentMagnitude.toFixed(1)} m/s² (seuil: 12)
                     </ThemedText>
                   </View>
                 ) : (

@@ -15,7 +15,7 @@ export interface RepDetectionState {
 }
 
 const DEFAULT_CONFIG: RepDetectionConfig = {
-  threshold: 15, // m/s² - adjust based on exercise intensity
+  threshold: 12, // m/s² - adjust based on exercise intensity (lowered for better detection)
   cooldownMs: 500, // 500ms minimum between reps
   sampleInterval: 50, // Check every 50ms for responsive detection
 };
@@ -76,6 +76,9 @@ export function useRepDetection(
           const magnitude = calculateMagnitude(data);
           const now = Date.now();
 
+          // Log for debugging (remove in production)
+          console.log(`📊 Magnitude: ${magnitude.toFixed(2)} m/s²`);
+
           // Detect peaks: magnitude rising then falling above threshold
           const isCurrentlyRising = magnitude > previousMagnitudeRef.current;
 
@@ -87,6 +90,7 @@ export function useRepDetection(
             now - lastRepTimeRef.current > finalConfig.cooldownMs
           ) {
             // Rep detected!
+            console.log(`✅ REP DETECTED! Magnitude: ${magnitude.toFixed(2)} m/s²`);
             lastRepTimeRef.current = now;
 
             setState((prev) => ({
