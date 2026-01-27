@@ -6,11 +6,9 @@
 import type {
     SessionState,
     WorkoutComments,
-    WorkoutExercise
+    WorkoutExercise,
 } from "@/hooks/workout/types";
-import {
-    COUNTDOWN_SECONDS
-} from "@/hooks/workout/types";
+import { COUNTDOWN_SECONDS } from "@/hooks/workout/types";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 
@@ -63,6 +61,7 @@ interface WorkoutState {
   emomTotalRounds: number;
   emomCurrentRound: number;
   emomRoundStartTime: number | null; // Track when current round started
+  emomAutoRepDetection: boolean; // Enable automatic rep counting via accelerometer
 }
 
 interface WorkoutActions {
@@ -73,8 +72,13 @@ interface WorkoutActions {
 
   // Session type configuration
   configureAMRAP: (timeLimitSeconds: number) => void;
-  configureHIIT: (workSeconds: number, restSeconds: number, totalRounds: number) => void;
+  configureHIIT: (
+    workSeconds: number,
+    restSeconds: number,
+    totalRounds: number,
+  ) => void;
   configureEMOM: (intervalSeconds: number, totalRounds: number) => void;
+  setEMOMAutoRepDetection: (enabled: boolean) => void;
 
   // Phase transitions
   startWorkout: () => void;
@@ -175,6 +179,7 @@ const initialState: WorkoutState = {
   emomTotalRounds: 10,
   emomCurrentRound: 0,
   emomRoundStartTime: null,
+  emomAutoRepDetection: false,
 };
 
 export const useWorkoutStore = create<WorkoutStore>()(
@@ -221,6 +226,11 @@ export const useWorkoutStore = create<WorkoutStore>()(
         state.emomRoundStartTime = null;
       }),
 
+    setEMOMAutoRepDetection: (enabled) =>
+      set((state) => {
+        state.emomAutoRepDetection = enabled;
+      }),
+
     // Phase transitions
     startWorkout: () =>
       set((state) => {
@@ -260,8 +270,9 @@ export const useWorkoutStore = create<WorkoutStore>()(
         // Handle session-type specific logic
         if (state.sessionType === "amrap") {
           // AMRAP: cycle through exercises, track rounds
-          const isLastExercise = state.state.currentExerciseIndex === state.exercises.length - 1;
-          
+          const isLastExercise =
+            state.state.currentExerciseIndex === state.exercises.length - 1;
+
           if (isLastExercise) {
             // Completed one full round
             state.amrapRoundsCompleted += 1;
@@ -272,11 +283,10 @@ export const useWorkoutStore = create<WorkoutStore>()(
             state.state.currentExerciseIndex += 1;
             state.state.currentSet = 0;
           }
-          
+
           // No rest in AMRAP - go straight to countdown
           state.state.phase = "countdown";
           state.state.countdownRemaining = COUNTDOWN_SECONDS;
-
         } else if (state.sessionType === "hiit") {
           // HIIT: fixed work/rest intervals
           if (state.hiitCurrentRound >= state.hiitTotalRounds) {
@@ -287,14 +297,19 @@ export const useWorkoutStore = create<WorkoutStore>()(
             state.state.phase = "rest";
             state.state.restSecondsRemaining = state.hiitRestSeconds;
           }
-
         } else if (state.sessionType === "emom") {
           // EMOM: wait for next minute interval
-          const elapsed = state.sessionStartAt ? (Date.now() - state.sessionStartAt) / 1000 : 0;
-          const currentInterval = Math.floor(elapsed / state.emomIntervalSeconds) + 1;
+          const elapsed = state.sessionStartAt
+            ? (Date.now() - state.sessionStartAt) / 1000
+            : 0;
+          const currentInterval =
+            Math.floor(elapsed / state.emomIntervalSeconds) + 1;
           const nextIntervalStart = currentInterval * state.emomIntervalSeconds;
-          const timeUntilNext = Math.max(0, Math.floor(nextIntervalStart - elapsed));
-          
+          const timeUntilNext = Math.max(
+            0,
+            Math.floor(nextIntervalStart - elapsed),
+          );
+
           if (state.emomCurrentRound >= state.emomTotalRounds) {
             state.state.phase = "finished";
             state.sessionEndAt = Date.now();
@@ -303,19 +318,26 @@ export const useWorkoutStore = create<WorkoutStore>()(
             state.state.phase = "rest";
             state.state.restSecondsRemaining = timeUntilNext;
           }
-
         } else {
           // Standard mode: original logic
-          const currentExercise = state.exercises[state.state.currentExerciseIndex];
+          const currentExercise =
+            state.exercises[state.state.currentExerciseIndex];
           if (!currentExercise) return;
 
           const isLastSet = state.state.currentSet === currentExercise.sets;
-          const isLastExercise = state.state.currentExerciseIndex === state.exercises.length - 1;
+          const isLastExercise =
+            state.state.currentExerciseIndex === state.exercises.length - 1;
 
           if (isLastSet) {
             // Finished all sets for this exercise
-            if (!state.state.completedExerciseIndexes.includes(state.state.currentExerciseIndex)) {
-              state.state.completedExerciseIndexes.push(state.state.currentExerciseIndex);
+            if (
+              !state.state.completedExerciseIndexes.includes(
+                state.state.currentExerciseIndex,
+              )
+            ) {
+              state.state.completedExerciseIndexes.push(
+                state.state.currentExerciseIndex,
+              );
             }
 
             if (isLastExercise) {
@@ -325,12 +347,14 @@ export const useWorkoutStore = create<WorkoutStore>()(
             } else {
               // Move to long rest before next exercise
               state.state.phase = "longRest";
-              state.state.restSecondsRemaining = currentExercise.longRestSeconds;
+              state.state.restSecondsRemaining =
+                currentExercise.longRestSeconds;
             }
           } else {
             // More sets remaining for this exercise
             state.state.phase = "rest";
-            state.state.restSecondsRemaining = currentExercise.standardRestSeconds;
+            state.state.restSecondsRemaining =
+              currentExercise.standardRestSeconds;
           }
         }
       }),
@@ -434,11 +458,12 @@ export const useWorkoutStore = create<WorkoutStore>()(
               }
             }
           }
-
-        } else if (state.state.phase === "rest" || state.state.phase === "longRest") {
+        } else if (
+          state.state.phase === "rest" ||
+          state.state.phase === "longRest"
+        ) {
           state.state.restSecondsRemaining -= 1;
           if (state.state.restSecondsRemaining <= 0) {
-            
             if (state.sessionType === "hiit") {
               // HIIT: start next round
               state.hiitCurrentRound += 1;
@@ -449,7 +474,6 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 state.state.phase = "countdown";
                 state.state.countdownRemaining = COUNTDOWN_SECONDS;
               }
-
             } else if (state.sessionType === "emom") {
               // EMOM: start next round
               state.emomCurrentRound += 1;
@@ -461,7 +485,6 @@ export const useWorkoutStore = create<WorkoutStore>()(
                 state.state.phase = "countdown";
                 state.state.countdownRemaining = COUNTDOWN_SECONDS;
               }
-
             } else if (state.state.phase === "rest") {
               // Standard: Start next set
               state.state.phase = "countdown";

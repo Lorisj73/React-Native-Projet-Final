@@ -11,6 +11,7 @@ Implemented full support for three specialized workout session types in addition
 **Concept**: Complete as many full rounds of exercises as possible within a time limit.
 
 **Key Features**:
+
 - Time-limited sessions (e.g., 10 minutes)
 - Cycles continuously through all exercises
 - Tracks completed rounds
@@ -18,17 +19,20 @@ Implemented full support for three specialized workout session types in addition
 - Auto-finishes when time limit reached
 
 **State Fields**:
+
 ```typescript
-amrapTimeLimit: number;        // Total time in seconds
-amrapRoundsCompleted: number;  // Number of completed full rounds
+amrapTimeLimit: number; // Total time in seconds
+amrapRoundsCompleted: number; // Number of completed full rounds
 ```
 
 **Configuration**:
+
 ```typescript
 store.configureAMRAP(600); // 10 minutes
 ```
 
 **Execution Flow**:
+
 1. Countdown → Active (exercise 1)
 2. Complete set → Countdown → Active (exercise 2)
 3. Complete set → Countdown → Active (exercise 1) [Round 2]
@@ -39,6 +43,7 @@ store.configureAMRAP(600); // 10 minutes
 **Concept**: Fixed work/rest intervals for a predetermined number of rounds.
 
 **Key Features**:
+
 - Fixed work duration (e.g., 30 seconds)
 - Fixed rest duration (e.g., 15 seconds)
 - Predetermined number of rounds
@@ -46,19 +51,22 @@ store.configureAMRAP(600); // 10 minutes
 - Simple, consistent timing
 
 **State Fields**:
+
 ```typescript
-hiitWorkSeconds: number;      // Work interval duration
-hiitRestSeconds: number;      // Rest interval duration
-hiitTotalRounds: number;      // Total rounds to complete
-hiitCurrentRound: number;     // Current round number
+hiitWorkSeconds: number; // Work interval duration
+hiitRestSeconds: number; // Rest interval duration
+hiitTotalRounds: number; // Total rounds to complete
+hiitCurrentRound: number; // Current round number
 ```
 
 **Configuration**:
+
 ```typescript
 store.configureHIIT(30, 15, 8); // 30s work, 15s rest, 8 rounds
 ```
 
 **Execution Flow**:
+
 1. Countdown → Active (30s work)
 2. Auto-advance after 30s → Rest (15s)
 3. Rest ends → Countdown → Active (next round)
@@ -69,6 +77,7 @@ store.configureHIIT(30, 15, 8); // 30s work, 15s rest, 8 rounds
 **Concept**: Start a new round at the beginning of each minute interval. Finish quickly = more rest.
 
 **Key Features**:
+
 - Fixed interval duration (e.g., 60 seconds)
 - Start new round every interval
 - Rest time = interval - work time
@@ -76,19 +85,22 @@ store.configureHIIT(30, 15, 8); // 30s work, 15s rest, 8 rounds
 - Predetermined number of rounds
 
 **State Fields**:
+
 ```typescript
-emomIntervalSeconds: number;   // Interval duration (typically 60s)
-emomTotalRounds: number;       // Total rounds to complete
-emomCurrentRound: number;      // Current round number
+emomIntervalSeconds: number; // Interval duration (typically 60s)
+emomTotalRounds: number; // Total rounds to complete
+emomCurrentRound: number; // Current round number
 emomRoundStartTime: number | null; // Timestamp when round started
 ```
 
 **Configuration**:
+
 ```typescript
 store.configureEMOM(60, 10); // Every 60s, 10 rounds
 ```
 
 **Execution Flow**:
+
 1. Countdown → Active (work until complete)
 2. Complete set → Calculate rest time until next minute
 3. Rest → Countdown → Active (next round starts at minute mark)
@@ -99,6 +111,7 @@ store.configureEMOM(60, 10); // Every 60s, 10 rounds
 ### Store Methods
 
 #### Configuration Methods
+
 ```typescript
 configureAMRAP(timeLimitSeconds: number): void
 configureHIIT(workSeconds: number, restSeconds: number, totalRounds: number): void
@@ -108,18 +121,21 @@ configureEMOM(intervalSeconds: number, totalRounds: number): void
 #### Modified Core Methods
 
 **startWorkout()**:
+
 - Initializes type-specific counters
 - AMRAP: resets `amrapRoundsCompleted`
 - HIIT: sets `hiitCurrentRound = 1`
 - EMOM: sets `emomCurrentRound = 1`
 
 **completeSet()**:
+
 - AMRAP: cycles exercises, increments rounds
 - HIIT: checks if all rounds complete
 - EMOM: calculates rest time to next interval
 - Standard: original set-based logic
 
 **tick()**:
+
 - AMRAP: checks time limit, auto-finishes
 - HIIT: auto-advances after work interval
 - EMOM: tracks round start time
@@ -128,7 +144,7 @@ configureEMOM(intervalSeconds: number, totalRounds: number): void
 ### Usage Example
 
 ```typescript
-import { useWorkoutStore } from '@/store/workout-store';
+import { useWorkoutStore } from "@/store/workout-store";
 
 // Configure AMRAP session
 const store = useWorkoutStore.getState();
@@ -162,23 +178,27 @@ console.log(store.emomCurrentRound); // 1, 2, ..., 10
 Created comprehensive test suite: `store/__tests__/session-types.test.ts`
 
 **AMRAP Tests** (6 tests):
+
 - Configuration validation
 - Round counting and cycling
 - Time limit enforcement
 - No rest periods verification
 
 **HIIT Tests** (4 tests):
+
 - Configuration validation
 - Auto-advance after work interval
 - Round progression
 - Completion after all rounds
 
 **EMOM Tests** (3 tests):
+
 - Configuration validation
 - Round start time tracking
 - Rest calculation
 
 **Integration Tests** (1 test):
+
 - Switching between session types
 - State reset verification
 
@@ -196,6 +216,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 ## UI Integration
 
 Session type selection is already available in:
+
 - `app/program/new.tsx`: Program creation form
 - `app/session/new.tsx`: Session creation form
 
@@ -204,11 +225,13 @@ The workout execution screens will automatically use the appropriate logic based
 ## Metrics Tracking
 
 All session types track standard metrics:
+
 - `totalActiveSeconds`: Total work time
 - `totalSetsCompleted`: Number of sets/rounds completed
 - `sessionStartAt` / `sessionEndAt`: Session duration
 
 Plus type-specific metrics:
+
 - AMRAP: `amrapRoundsCompleted`
 - HIIT: `hiitCurrentRound`
 - EMOM: `emomCurrentRound`
@@ -216,6 +239,7 @@ Plus type-specific metrics:
 ## Future Enhancements
 
 Potential improvements:
+
 1. **AMRAP**: Add round time tracking (show fastest/slowest round)
 2. **HIIT**: Support variable work/rest intervals per round
 3. **EMOM**: Add "buy-in" exercises (complete before interval)

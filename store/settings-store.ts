@@ -3,10 +3,10 @@
  * Centralizes all settings-related state
  */
 
-import { create } from 'zustand';
-import { immer } from 'zustand/middleware/immer';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { CustomExerciseSettings } from '@/hooks/workout/types';
+import type { CustomExerciseSettings } from "@/hooks/workout/types";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { create } from "zustand";
+import { immer } from "zustand/middleware/immer";
 
 interface RestDaySettings {
   isEnabled: boolean;
@@ -27,61 +27,64 @@ interface SettingsState {
   // Exercise customizations
   exerciseCustomizations: ExerciseCustomizations;
   exerciseCustomizationsLoaded: boolean;
-  
+
   // Rest day settings
   restDaySettings: RestDaySettings;
   restDaySettingsLoaded: boolean;
-  
+
   // Notification settings
   notificationSettings: NotificationSettings;
   notificationSettingsLoaded: boolean;
   hasNotificationPermission: boolean;
-  
+
   // Theme
-  colorScheme: 'light' | 'dark' | 'system';
+  colorScheme: "light" | "dark" | "system";
 }
 
 interface SettingsActions {
   // Exercise customizations
-  setExerciseCustomization: (exerciseName: string, settings: CustomExerciseSettings) => void;
+  setExerciseCustomization: (
+    exerciseName: string,
+    settings: CustomExerciseSettings,
+  ) => void;
   resetExerciseCustomization: (exerciseName: string) => void;
   resetAllExerciseCustomizations: () => void;
   loadExerciseCustomizations: () => Promise<void>;
   saveExerciseCustomizations: () => Promise<void>;
-  
+
   // Rest day settings
   setRestDayEnabled: (enabled: boolean) => void;
   setRestDay: (day: number) => void;
   loadRestDaySettings: () => Promise<void>;
   saveRestDaySettings: () => Promise<void>;
-  
+
   // Notification settings
   setNotificationsEnabled: (enabled: boolean) => void;
   setNotificationTime: (hour: number, minute: number) => void;
   setHasNotificationPermission: (hasPermission: boolean) => void;
   loadNotificationSettings: () => Promise<void>;
   saveNotificationSettings: () => Promise<void>;
-  
+
   // Theme
-  setColorScheme: (scheme: 'light' | 'dark' | 'system') => void;
+  setColorScheme: (scheme: "light" | "dark" | "system") => void;
 }
 
 type SettingsStore = SettingsState & SettingsActions;
 
-const EXERCISE_CUSTOMIZATIONS_KEY = 'exercise_customizations';
-const REST_DAY_SETTINGS_KEY = 'rest_day_settings';
-const NOTIFICATION_SETTINGS_KEY = 'workout_notification_settings';
+const EXERCISE_CUSTOMIZATIONS_KEY = "exercise_customizations";
+const REST_DAY_SETTINGS_KEY = "rest_day_settings";
+const NOTIFICATION_SETTINGS_KEY = "workout_notification_settings";
 
 const initialState: SettingsState = {
   exerciseCustomizations: {},
   exerciseCustomizationsLoaded: false,
-  
+
   restDaySettings: {
     isEnabled: false,
     restDay: 0,
   },
   restDaySettingsLoaded: false,
-  
+
   notificationSettings: {
     isEnabled: false,
     hour: 7,
@@ -89,33 +92,36 @@ const initialState: SettingsState = {
   },
   notificationSettingsLoaded: false,
   hasNotificationPermission: false,
-  
-  colorScheme: 'system',
+
+  colorScheme: "system",
 };
 
 export const useSettingsStore = create<SettingsStore>()(
   immer((set, get) => ({
     ...initialState,
-    
+
     // Exercise customizations
-    setExerciseCustomization: (exerciseName, settings) => set((state) => {
-      state.exerciseCustomizations[exerciseName] = settings;
-      // Auto-save
-      setTimeout(() => get().saveExerciseCustomizations(), 0);
-    }),
-    
-    resetExerciseCustomization: (exerciseName) => set((state) => {
-      delete state.exerciseCustomizations[exerciseName];
-      // Auto-save
-      setTimeout(() => get().saveExerciseCustomizations(), 0);
-    }),
-    
-    resetAllExerciseCustomizations: () => set((state) => {
-      state.exerciseCustomizations = {};
-      // Auto-save
-      setTimeout(() => get().saveExerciseCustomizations(), 0);
-    }),
-    
+    setExerciseCustomization: (exerciseName, settings) =>
+      set((state) => {
+        state.exerciseCustomizations[exerciseName] = settings;
+        // Auto-save
+        setTimeout(() => get().saveExerciseCustomizations(), 0);
+      }),
+
+    resetExerciseCustomization: (exerciseName) =>
+      set((state) => {
+        delete state.exerciseCustomizations[exerciseName];
+        // Auto-save
+        setTimeout(() => get().saveExerciseCustomizations(), 0);
+      }),
+
+    resetAllExerciseCustomizations: () =>
+      set((state) => {
+        state.exerciseCustomizations = {};
+        // Auto-save
+        setTimeout(() => get().saveExerciseCustomizations(), 0);
+      }),
+
     loadExerciseCustomizations: async () => {
       try {
         const stored = await AsyncStorage.getItem(EXERCISE_CUSTOMIZATIONS_KEY);
@@ -131,38 +137,40 @@ export const useSettingsStore = create<SettingsStore>()(
           });
         }
       } catch (error) {
-        console.error('Failed to load exercise customizations:', error);
+        console.error("Failed to load exercise customizations:", error);
         set((state) => {
           state.exerciseCustomizationsLoaded = true;
         });
       }
     },
-    
+
     saveExerciseCustomizations: async () => {
       try {
         const { exerciseCustomizations } = get();
         await AsyncStorage.setItem(
           EXERCISE_CUSTOMIZATIONS_KEY,
-          JSON.stringify(exerciseCustomizations)
+          JSON.stringify(exerciseCustomizations),
         );
       } catch (error) {
-        console.error('Failed to save exercise customizations:', error);
+        console.error("Failed to save exercise customizations:", error);
       }
     },
-    
+
     // Rest day settings
-    setRestDayEnabled: (enabled) => set((state) => {
-      state.restDaySettings.isEnabled = enabled;
-      // Auto-save
-      setTimeout(() => get().saveRestDaySettings(), 0);
-    }),
-    
-    setRestDay: (day) => set((state) => {
-      state.restDaySettings.restDay = day;
-      // Auto-save
-      setTimeout(() => get().saveRestDaySettings(), 0);
-    }),
-    
+    setRestDayEnabled: (enabled) =>
+      set((state) => {
+        state.restDaySettings.isEnabled = enabled;
+        // Auto-save
+        setTimeout(() => get().saveRestDaySettings(), 0);
+      }),
+
+    setRestDay: (day) =>
+      set((state) => {
+        state.restDaySettings.restDay = day;
+        // Auto-save
+        setTimeout(() => get().saveRestDaySettings(), 0);
+      }),
+
     loadRestDaySettings: async () => {
       try {
         const stored = await AsyncStorage.getItem(REST_DAY_SETTINGS_KEY);
@@ -178,43 +186,46 @@ export const useSettingsStore = create<SettingsStore>()(
           });
         }
       } catch (error) {
-        console.error('Failed to load rest day settings:', error);
+        console.error("Failed to load rest day settings:", error);
         set((state) => {
           state.restDaySettingsLoaded = true;
         });
       }
     },
-    
+
     saveRestDaySettings: async () => {
       try {
         const { restDaySettings } = get();
         await AsyncStorage.setItem(
           REST_DAY_SETTINGS_KEY,
-          JSON.stringify(restDaySettings)
+          JSON.stringify(restDaySettings),
         );
       } catch (error) {
-        console.error('Failed to save rest day settings:', error);
+        console.error("Failed to save rest day settings:", error);
       }
     },
-    
+
     // Notification settings
-    setNotificationsEnabled: (enabled) => set((state) => {
-      state.notificationSettings.isEnabled = enabled;
-      // Auto-save
-      setTimeout(() => get().saveNotificationSettings(), 0);
-    }),
-    
-    setNotificationTime: (hour, minute) => set((state) => {
-      state.notificationSettings.hour = hour;
-      state.notificationSettings.minute = minute;
-      // Auto-save
-      setTimeout(() => get().saveNotificationSettings(), 0);
-    }),
-    
-    setHasNotificationPermission: (hasPermission) => set((state) => {
-      state.hasNotificationPermission = hasPermission;
-    }),
-    
+    setNotificationsEnabled: (enabled) =>
+      set((state) => {
+        state.notificationSettings.isEnabled = enabled;
+        // Auto-save
+        setTimeout(() => get().saveNotificationSettings(), 0);
+      }),
+
+    setNotificationTime: (hour, minute) =>
+      set((state) => {
+        state.notificationSettings.hour = hour;
+        state.notificationSettings.minute = minute;
+        // Auto-save
+        setTimeout(() => get().saveNotificationSettings(), 0);
+      }),
+
+    setHasNotificationPermission: (hasPermission) =>
+      set((state) => {
+        state.hasNotificationPermission = hasPermission;
+      }),
+
     loadNotificationSettings: async () => {
       try {
         const stored = await AsyncStorage.getItem(NOTIFICATION_SETTINGS_KEY);
@@ -230,28 +241,29 @@ export const useSettingsStore = create<SettingsStore>()(
           });
         }
       } catch (error) {
-        console.error('Failed to load notification settings:', error);
+        console.error("Failed to load notification settings:", error);
         set((state) => {
           state.notificationSettingsLoaded = true;
         });
       }
     },
-    
+
     saveNotificationSettings: async () => {
       try {
         const { notificationSettings } = get();
         await AsyncStorage.setItem(
           NOTIFICATION_SETTINGS_KEY,
-          JSON.stringify(notificationSettings)
+          JSON.stringify(notificationSettings),
         );
       } catch (error) {
-        console.error('Failed to save notification settings:', error);
+        console.error("Failed to save notification settings:", error);
       }
     },
-    
+
     // Theme
-    setColorScheme: (scheme) => set((state) => {
-      state.colorScheme = scheme;
-    }),
-  }))
+    setColorScheme: (scheme) =>
+      set((state) => {
+        state.colorScheme = scheme;
+      }),
+  })),
 );

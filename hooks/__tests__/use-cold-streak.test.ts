@@ -2,13 +2,13 @@
  * Tests for Cold Streak Hook
  */
 
-import { renderHook, act, waitFor } from '@testing-library/react-native';
-import { useColdStreak } from '../use-cold-streak';
-import * as coldStreakRepo from '@/services/database/cold-streak-repository';
+import * as coldStreakRepo from "@/services/database/cold-streak-repository";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
+import { useColdStreak } from "../use-cold-streak";
 
-jest.mock('@/services/database/cold-streak-repository');
+jest.mock("@/services/database/cold-streak-repository");
 
-describe('useColdStreak', () => {
+describe("useColdStreak", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
@@ -17,7 +17,7 @@ describe('useColdStreak', () => {
     });
   });
 
-  it('should initialize with default state', async () => {
+  it("should initialize with default state", async () => {
     const { result } = renderHook(() => useColdStreak());
 
     await waitFor(() => {
@@ -30,7 +30,7 @@ describe('useColdStreak', () => {
     expect(result.current.daysUntilNextPoint).toBe(6);
   });
 
-  it('should load existing cold streak data', async () => {
+  it("should load existing cold streak data", async () => {
     (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
       points: 2,
       consecutiveDays: 8,
@@ -48,8 +48,8 @@ describe('useColdStreak', () => {
     expect(result.current.daysUntilNextPoint).toBe(4); // 12 - 8 = 4
   });
 
-  describe('recordWorkout', () => {
-    it('should increment consecutive days', async () => {
+  describe("recordWorkout", () => {
+    it("should increment consecutive days", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 0,
         consecutiveDays: 3,
@@ -71,7 +71,7 @@ describe('useColdStreak', () => {
       });
     });
 
-    it('should award point every 6 days', async () => {
+    it("should award point every 6 days", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 0,
         consecutiveDays: 5,
@@ -93,7 +93,7 @@ describe('useColdStreak', () => {
       });
     });
 
-    it('should award multiple points correctly', async () => {
+    it("should award multiple points correctly", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 1,
         consecutiveDays: 11,
@@ -116,8 +116,8 @@ describe('useColdStreak', () => {
     });
   });
 
-  describe('useStreakRestore', () => {
-    it('should not restore if no points available', async () => {
+  describe("useStreakRestore", () => {
+    it("should not restore if no points available", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 0,
         consecutiveDays: 5,
@@ -138,7 +138,7 @@ describe('useColdStreak', () => {
       expect(coldStreakRepo.saveColdStreakData).not.toHaveBeenCalled();
     });
 
-    it('should restore streak and use point', async () => {
+    it("should restore streak and use point", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 2,
         consecutiveDays: 10,
@@ -162,7 +162,7 @@ describe('useColdStreak', () => {
       });
     });
 
-    it('should update state after using restore', async () => {
+    it("should update state after using restore", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 1,
         consecutiveDays: 6,
@@ -186,8 +186,8 @@ describe('useColdStreak', () => {
     });
   });
 
-  describe('resetConsecutiveDays', () => {
-    it('should reset consecutive days to 0', async () => {
+  describe("resetConsecutiveDays", () => {
+    it("should reset consecutive days to 0", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 2,
         consecutiveDays: 15,
@@ -210,8 +210,8 @@ describe('useColdStreak', () => {
     });
   });
 
-  describe('Days until next point calculation', () => {
-    it('should calculate days until next point correctly', async () => {
+  describe("Days until next point calculation", () => {
+    it("should calculate days until next point correctly", async () => {
       const testCases = [
         { consecutiveDays: 0, expected: 6 },
         { consecutiveDays: 1, expected: 5 },
@@ -239,8 +239,8 @@ describe('useColdStreak', () => {
     });
   });
 
-  describe('Can restore streak flag', () => {
-    it('should be true when points > 0', async () => {
+  describe("Can restore streak flag", () => {
+    it("should be true when points > 0", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 1,
         consecutiveDays: 0,
@@ -255,7 +255,7 @@ describe('useColdStreak', () => {
       expect(result.current.canRestoreStreak).toBe(true);
     });
 
-    it('should be false when points = 0', async () => {
+    it("should be false when points = 0", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 0,
         consecutiveDays: 5,
@@ -271,9 +271,11 @@ describe('useColdStreak', () => {
     });
   });
 
-  describe('Error handling', () => {
-    it('should handle load errors gracefully', async () => {
-      (coldStreakRepo.loadColdStreakData as jest.Mock).mockRejectedValue(new Error('Load failed'));
+  describe("Error handling", () => {
+    it("should handle load errors gracefully", async () => {
+      (coldStreakRepo.loadColdStreakData as jest.Mock).mockRejectedValue(
+        new Error("Load failed"),
+      );
 
       const { result } = renderHook(() => useColdStreak());
 
@@ -286,12 +288,14 @@ describe('useColdStreak', () => {
       expect(result.current.consecutiveDays).toBe(0);
     });
 
-    it('should handle save errors gracefully', async () => {
+    it("should handle save errors gracefully", async () => {
       (coldStreakRepo.loadColdStreakData as jest.Mock).mockResolvedValue({
         points: 0,
         consecutiveDays: 0,
       });
-      (coldStreakRepo.saveColdStreakData as jest.Mock).mockRejectedValue(new Error('Save failed'));
+      (coldStreakRepo.saveColdStreakData as jest.Mock).mockRejectedValue(
+        new Error("Save failed"),
+      );
 
       const { result } = renderHook(() => useColdStreak());
 

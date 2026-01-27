@@ -3,24 +3,32 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { WorkoutHistoryModal } from "@/components/workout-history-modal";
+import { useRepDetection } from "@/hooks/sensors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useTodaySessions } from "@/hooks/use-today-sessions";
 import { useWorkoutSession } from "@/hooks/workout";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+    Modal,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    View,
+} from "react-native";
 
 export default function HomeScreen() {
   const todaySessions = useTodaySessions();
-  
+
   // Refresh today's sessions when screen comes into focus
   useFocusEffect(
     useCallback(() => {
       todaySessions.refresh();
-    }, [todaySessions.refresh])
+    }, [todaySessions.refresh]),
   );
-  
+
   const {
     phase,
     displayTitle,
@@ -59,18 +67,48 @@ export default function HomeScreen() {
     sessionId: todaySessions.selectedSession?.id,
   });
 
+  // Auto-detect reps via accelerometer for EMOM mode
+  const repDetection = useRepDetection(
+    {
+      threshold: 15, // m/s² - adjust based on exercise intensity
+      cooldownMs: 500, // Minimum 500ms between reps
+    },
+    incrementReps, // Automatically increment reps on detection
+  );
+
+  // Start/stop rep detection based on session type and phase
+  useFocusEffect(
+    useCallback(() => {
+      if (sessionType === "emom" && phase === "active") {
+        repDetection.startListening();
+      } else {
+        repDetection.stopListening();
+      }
+
+      // Cleanup on unmount or when leaving screen
+      return () => {
+        repDetection.stopListening();
+      };
+    }, [
+      sessionType,
+      phase,
+      repDetection.startListening,
+      repDetection.stopListening,
+    ]),
+  );
+
   // Refresh trigger for calendar when workout is completed
   const [calendarRefresh, setCalendarRefresh] = useState(0);
-  
+
   // Modal state for session selection
   const [showSessionModal, setShowSessionModal] = useState(false);
-  
+
   // Modal state for workout history
   const [showHistoryModal, setShowHistoryModal] = useState(false);
 
   const { colorScheme } = useColorScheme();
   const scheme = colorScheme === "dark" ? "dark" : "light";
-  
+
   // Handle session start with automatic selection/modal
   const handleStartSession = () => {
     // If multiple sessions today, show modal to choose
@@ -82,7 +120,7 @@ export default function HomeScreen() {
       startSession();
     }
   };
-  
+
   // Start session after selecting from modal
   const startWithSelectedSession = (sessionId: number) => {
     todaySessions.setSelectedSessionId(sessionId);
@@ -95,7 +133,10 @@ export default function HomeScreen() {
     if (phase === "countdown") return String(countdownRemaining);
     if (phase === "active") {
       if (currentExercise.mode === "time" && currentExercise.timePerSet) {
-        const remaining = Math.max(0, currentExercise.timePerSet - activeSeconds);
+        const remaining = Math.max(
+          0,
+          currentExercise.timePerSet - activeSeconds,
+        );
         return formatSeconds(remaining);
       }
       return formatSeconds(activeSeconds);
@@ -104,18 +145,27 @@ export default function HomeScreen() {
       return formatSeconds(restSecondsRemaining);
     if (phase === "finished") return "Terminé";
     return "00:00";
-  }, [phase, countdownRemaining, activeSeconds, restSecondsRemaining, currentExercise]);
+  }, [
+    phase,
+    countdownRemaining,
+    activeSeconds,
+    restSecondsRemaining,
+    currentExercise,
+  ]);
 
   // Refresh calendar when workout is finished
   useMemo(() => {
     if (phase === "finished") {
-      setCalendarRefresh(prev => prev + 1);
+      setCalendarRefresh((prev) => prev + 1);
     }
   }, [phase]);
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.card} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.card}
+        keyboardShouldPersistTaps="handled"
+      >
         {phase !== "idle" && phase !== "finished" && (
           <Pressable
             accessibilityRole="button"
@@ -126,7 +176,7 @@ export default function HomeScreen() {
             <ThemedText style={styles.stopButtonText}>Arrêter</ThemedText>
           </Pressable>
         )}
-        
+
         {/* History Button - Show only when idle */}
         {phase === "idle" && (
           <Pressable
@@ -138,31 +188,50 @@ export default function HomeScreen() {
               }
               setShowHistoryModal(true);
             }}
-            style={[styles.historyButton, { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" }]}
+            style={[
+              styles.historyButton,
+              { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" },
+            ]}
           >
-            <ThemedText style={styles.historyButtonText}>📊 Historique</ThemedText>
+            <ThemedText style={styles.historyButtonText}>
+              📊 Historique
+            </ThemedText>
           </Pressable>
         )}
-        
+
         {/* Today's Sessions Selector */}
         {phase === "idle" && todaySessions.sessions.length > 0 && (
           <View style={styles.sessionSelector}>
             <ThemedText type="defaultSemiBold" style={styles.selectorLabel}>
               Séances d'aujourd'hui
             </ThemedText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sessionScrollView}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.sessionScrollView}
+            >
               {todaySessions.sessions.map((session) => (
                 <Pressable
                   key={session.id}
                   style={[
                     styles.sessionPill,
                     {
-                      backgroundColor: todaySessions.selectedSessionId === session.id
-                        ? scheme === "dark" ? "#3b82f6" : "#2563eb"
-                        : scheme === "dark" ? "#262626" : "#f1f5f9",
-                      borderColor: todaySessions.selectedSessionId === session.id
-                        ? scheme === "dark" ? "#60a5fa" : "#3b82f6"
-                        : scheme === "dark" ? "#404040" : "#e2e8f0",
+                      backgroundColor:
+                        todaySessions.selectedSessionId === session.id
+                          ? scheme === "dark"
+                            ? "#3b82f6"
+                            : "#2563eb"
+                          : scheme === "dark"
+                            ? "#262626"
+                            : "#f1f5f9",
+                      borderColor:
+                        todaySessions.selectedSessionId === session.id
+                          ? scheme === "dark"
+                            ? "#60a5fa"
+                            : "#3b82f6"
+                          : scheme === "dark"
+                            ? "#404040"
+                            : "#e2e8f0",
                     },
                   ]}
                   onPress={() => todaySessions.setSelectedSessionId(session.id)}
@@ -172,9 +241,12 @@ export default function HomeScreen() {
                     style={[
                       styles.sessionPillText,
                       {
-                        color: todaySessions.selectedSessionId === session.id
-                          ? "#ffffff"
-                          : scheme === "dark" ? "#fafafa" : "#0f172a",
+                        color:
+                          todaySessions.selectedSessionId === session.id
+                            ? "#ffffff"
+                            : scheme === "dark"
+                              ? "#fafafa"
+                              : "#0f172a",
                       },
                     ]}
                   >
@@ -184,9 +256,12 @@ export default function HomeScreen() {
                     style={[
                       styles.typeBadge,
                       {
-                        backgroundColor: todaySessions.selectedSessionId === session.id
-                          ? "rgba(255,255,255,0.2)"
-                          : scheme === "dark" ? "#3b82f6" + "20" : "#2563eb" + "20",
+                        backgroundColor:
+                          todaySessions.selectedSessionId === session.id
+                            ? "rgba(255,255,255,0.2)"
+                            : scheme === "dark"
+                              ? "#3b82f6" + "20"
+                              : "#2563eb" + "20",
                       },
                     ]}
                   >
@@ -194,9 +269,12 @@ export default function HomeScreen() {
                       style={[
                         styles.typeBadgeText,
                         {
-                          color: todaySessions.selectedSessionId === session.id
-                            ? "#ffffff"
-                            : scheme === "dark" ? "#60a5fa" : "#2563eb",
+                          color:
+                            todaySessions.selectedSessionId === session.id
+                              ? "#ffffff"
+                              : scheme === "dark"
+                                ? "#60a5fa"
+                                : "#2563eb",
                         },
                       ]}
                     >
@@ -208,7 +286,7 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         )}
-        
+
         <View style={styles.streakContainer}>
           <ThemedText type="muted" style={styles.streak}>
             Série: {streak} 🔥
@@ -262,7 +340,8 @@ export default function HomeScreen() {
                       ? {
                           backgroundColor: nextBg,
                           borderWidth: 1,
-                          borderColor: scheme === "dark" ? "#fafafa" : "#0f172a",
+                          borderColor:
+                            scheme === "dark" ? "#fafafa" : "#0f172a",
                         }
                       : undefined,
                   ]}
@@ -290,35 +369,55 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {(phase === "countdown" || phase === "active" || phase === "rest" || phase === "longRest" || phase === "finished") && (
+        {(phase === "countdown" ||
+          phase === "active" ||
+          phase === "rest" ||
+          phase === "longRest" ||
+          phase === "finished") && (
           <View style={styles.timerContainer}>
             <ThemedText type="large" style={styles.timer}>
               {primaryTimerText}
             </ThemedText>
-            {phase === "active" && currentExercise.mode === "time" && currentExercise.timePerSet && (
-              <View style={styles.progressSection}>
-                <View style={[styles.progressBar, { backgroundColor: scheme === "dark" ? "#333" : "#e0e0e0" }]}>
+            {phase === "active" &&
+              currentExercise.mode === "time" &&
+              currentExercise.timePerSet && (
+                <View style={styles.progressSection}>
                   <View
                     style={[
-                      styles.progressFill,
+                      styles.progressBar,
                       {
-                        width: `${Math.min(100, (activeSeconds / currentExercise.timePerSet) * 100)}%`,
-                        backgroundColor: activeSeconds >= currentExercise.timePerSet ? "#22c55e" : "#3b82f6",
+                        backgroundColor: scheme === "dark" ? "#333" : "#e0e0e0",
                       },
                     ]}
-                  />
+                  >
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.min(100, (activeSeconds / currentExercise.timePerSet) * 100)}%`,
+                          backgroundColor:
+                            activeSeconds >= currentExercise.timePerSet
+                              ? "#22c55e"
+                              : "#3b82f6",
+                        },
+                      ]}
+                    />
+                  </View>
+                  <ThemedText type="small" style={styles.progressText}>
+                    {formatSeconds(activeSeconds)} /{" "}
+                    {formatSeconds(currentExercise.timePerSet)}
+                  </ThemedText>
                 </View>
-                <ThemedText type="small" style={styles.progressText}>
-                  {formatSeconds(activeSeconds)} / {formatSeconds(currentExercise.timePerSet)}
-                </ThemedText>
-              </View>
-            )}
+              )}
             {phase === "active" && currentExercise.mode === "repetition" && (
               <View style={styles.repCounterContainer}>
                 <Pressable
                   style={[
                     styles.repIncrementButton,
-                    { backgroundColor: scheme === "dark" ? "#3b82f6" : "#2563eb" }
+                    {
+                      backgroundColor:
+                        scheme === "dark" ? "#3b82f6" : "#2563eb",
+                    },
                   ]}
                   onPress={incrementReps}
                 >
@@ -329,9 +428,20 @@ export default function HomeScreen() {
                     / {targetReps}
                   </ThemedText>
                 </Pressable>
-                <ThemedText type="small" style={styles.repHint}>
-                  Appuyez pour compter
-                </ThemedText>
+                {sessionType === "emom" && repDetection.isListening ? (
+                  <View style={styles.autoDetectIndicator}>
+                    <ThemedText type="small" style={styles.autoDetectText}>
+                      📱 Détection automatique active
+                    </ThemedText>
+                    <ThemedText type="small" style={styles.autoDetectSubtext}>
+                      Bougez le téléphone pour compter
+                    </ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText type="small" style={styles.repHint}>
+                    Appuyez pour compter
+                  </ThemedText>
+                )}
               </View>
             )}
           </View>
@@ -349,7 +459,11 @@ export default function HomeScreen() {
 
         <View style={styles.buttonsRow}>
           {phase === "idle" && (
-            <ActionButton label="Commencer" onPress={handleStartSession} variant="primary" />
+            <ActionButton
+              label="Commencer"
+              onPress={handleStartSession}
+              variant="primary"
+            />
           )}
 
           {phase === "active" && canCompleteSet && (
@@ -377,135 +491,168 @@ export default function HomeScreen() {
           )}
         </View>
 
-
-
         {/* Workout Calendar - Show when not actively working out */}
         {phase === "idle" && (
           <View style={styles.calendarSection}>
-            <WorkoutCalendar colorScheme={scheme} refreshTrigger={calendarRefresh} />
+            <WorkoutCalendar
+              colorScheme={scheme}
+              refreshTrigger={calendarRefresh}
+            />
           </View>
         )}
 
-          {phase === "finished" && (
-            <View style={styles.summaryCard}>
-              <ThemedText type="defaultSemiBold">Récapitulatif</ThemedText>
-              <ThemedText type="small">Durée: {formatSeconds(summary.sessionDurationSeconds)}</ThemedText>
-              <ThemedText type="small">Temps actif: {formatSeconds(summary.activeSecondsTotal)}</ThemedText>
-              <ThemedText type="small">Exercices: {summary.completedExercises}/{summary.totalExercises}</ThemedText>
-              <ThemedText type="small">Sets: {summary.completedSets}/{summary.totalSets}</ThemedText>
-            </View>
-          )}
+        {phase === "finished" && (
+          <View style={styles.summaryCard}>
+            <ThemedText type="defaultSemiBold">Récapitulatif</ThemedText>
+            <ThemedText type="small">
+              Durée: {formatSeconds(summary.sessionDurationSeconds)}
+            </ThemedText>
+            <ThemedText type="small">
+              Temps actif: {formatSeconds(summary.activeSecondsTotal)}
+            </ThemedText>
+            <ThemedText type="small">
+              Exercices: {summary.completedExercises}/{summary.totalExercises}
+            </ThemedText>
+            <ThemedText type="small">
+              Sets: {summary.completedSets}/{summary.totalSets}
+            </ThemedText>
+          </View>
+        )}
 
-          {phase === "finished" && (
-            <View style={styles.commentsSection}>
-              <ThemedText type="defaultSemiBold">Commentaires</ThemedText>
-              <TextInput
-                style={[styles.commentInput, scheme === "dark" ? styles.commentInputDark : undefined]}
-                placeholder="Commentaire global"
-                placeholderTextColor={scheme === "dark" ? "#9ca3af" : "#6b7280"}
-                value={comments.globalComment}
-                onChangeText={setGlobalComment}
-                multiline
-              />
-              {exercises.map((ex) => (
-                <View key={ex.index} style={styles.commentItem}>
-                  <ThemedText type="small" style={styles.commentLabel}>{ex.name}</ThemedText>
-                  <TextInput
-                    style={[styles.commentInput, scheme === "dark" ? styles.commentInputDark : undefined]}
-                    placeholder="Ton feedback sur cet exercice"
-                    placeholderTextColor={scheme === "dark" ? "#9ca3af" : "#6b7280"}
-                    value={comments.exerciseComments[String(ex.index)] ?? ""}
-                    onChangeText={(text) => setExerciseComment(ex.index, text)}
-                    multiline
-                  />
-                </View>
-              ))}
-            </View>
-          )}
+        {phase === "finished" && (
+          <View style={styles.commentsSection}>
+            <ThemedText type="defaultSemiBold">Commentaires</ThemedText>
+            <TextInput
+              style={[
+                styles.commentInput,
+                scheme === "dark" ? styles.commentInputDark : undefined,
+              ]}
+              placeholder="Commentaire global"
+              placeholderTextColor={scheme === "dark" ? "#9ca3af" : "#6b7280"}
+              value={comments.globalComment}
+              onChangeText={setGlobalComment}
+              multiline
+            />
+            {exercises.map((ex) => (
+              <View key={ex.index} style={styles.commentItem}>
+                <ThemedText type="small" style={styles.commentLabel}>
+                  {ex.name}
+                </ThemedText>
+                <TextInput
+                  style={[
+                    styles.commentInput,
+                    scheme === "dark" ? styles.commentInputDark : undefined,
+                  ]}
+                  placeholder="Ton feedback sur cet exercice"
+                  placeholderTextColor={
+                    scheme === "dark" ? "#9ca3af" : "#6b7280"
+                  }
+                  value={comments.exerciseComments[String(ex.index)] ?? ""}
+                  onChangeText={(text) => setExerciseComment(ex.index, text)}
+                  multiline
+                />
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
 
-        </ScrollView>
-        
-        {/* Modal de sélection de séance */}
-        <Modal
-          visible={showSessionModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowSessionModal(false)}
+      {/* Modal de sélection de séance */}
+      <Modal
+        visible={showSessionModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowSessionModal(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setShowSessionModal(false)}
         >
-          <Pressable 
-            style={styles.modalOverlay}
-            onPress={() => setShowSessionModal(false)}
+          <Pressable
+            style={[
+              styles.modalContent,
+              { backgroundColor: scheme === "dark" ? "#1a1a1a" : "#ffffff" },
+            ]}
+            onPress={(e) => e.stopPropagation()}
           >
-            <Pressable 
-              style={[styles.modalContent, { backgroundColor: scheme === "dark" ? "#1a1a1a" : "#ffffff" }]}
-              onPress={(e) => e.stopPropagation()}
-            >
-              <ThemedText type="title" style={styles.modalTitle}>
-                Choisir une séance
-              </ThemedText>
-              <ThemedText type="small" style={styles.modalSubtitle}>
-                Plusieurs séances sont prévues aujourd'hui
-              </ThemedText>
-              
-              <View style={styles.modalSessionList}>
-                {todaySessions.sessions.map((session) => (
-                  <Pressable
-                    key={session.id}
-                    style={[
-                      styles.modalSessionItem,
-                      {
-                        backgroundColor: scheme === "dark" ? "#262626" : "#f1f5f9",
-                        borderColor: scheme === "dark" ? "#404040" : "#e2e8f0",
-                      }
-                    ]}
-                    onPress={() => {
-                      if (process.env.EXPO_OS === "ios") {
-                        void impactAsync(ImpactFeedbackStyle.Light);
-                      }
-                      startWithSelectedSession(session.id);
-                    }}
-                  >
-                    <View style={styles.modalSessionHeader}>
-                      <ThemedText type="defaultSemiBold">{session.name}</ThemedText>
-                      <View
+            <ThemedText type="title" style={styles.modalTitle}>
+              Choisir une séance
+            </ThemedText>
+            <ThemedText type="small" style={styles.modalSubtitle}>
+              Plusieurs séances sont prévues aujourd'hui
+            </ThemedText>
+
+            <View style={styles.modalSessionList}>
+              {todaySessions.sessions.map((session) => (
+                <Pressable
+                  key={session.id}
+                  style={[
+                    styles.modalSessionItem,
+                    {
+                      backgroundColor:
+                        scheme === "dark" ? "#262626" : "#f1f5f9",
+                      borderColor: scheme === "dark" ? "#404040" : "#e2e8f0",
+                    },
+                  ]}
+                  onPress={() => {
+                    if (process.env.EXPO_OS === "ios") {
+                      void impactAsync(ImpactFeedbackStyle.Light);
+                    }
+                    startWithSelectedSession(session.id);
+                  }}
+                >
+                  <View style={styles.modalSessionHeader}>
+                    <ThemedText type="defaultSemiBold">
+                      {session.name}
+                    </ThemedText>
+                    <View
+                      style={[
+                        styles.modalTypeBadge,
+                        {
+                          backgroundColor:
+                            scheme === "dark"
+                              ? "#3b82f6" + "30"
+                              : "#2563eb" + "20",
+                        },
+                      ]}
+                    >
+                      <ThemedText
                         style={[
-                          styles.modalTypeBadge,
-                          { backgroundColor: scheme === "dark" ? "#3b82f6" + "30" : "#2563eb" + "20" }
+                          styles.modalTypeBadgeText,
+                          { color: scheme === "dark" ? "#60a5fa" : "#2563eb" },
                         ]}
                       >
-                        <ThemedText
-                          style={[
-                            styles.modalTypeBadgeText,
-                            { color: scheme === "dark" ? "#60a5fa" : "#2563eb" }
-                          ]}
-                        >
-                          {session.type}
-                        </ThemedText>
-                      </View>
+                        {session.type}
+                      </ThemedText>
                     </View>
-                    <ThemedText type="small" style={styles.modalSessionExercises}>
-                      {session.exercises.length} exercice{session.exercises.length > 1 ? 's' : ''}
-                    </ThemedText>
-                  </Pressable>
-                ))}
-              </View>
-              
-              <Pressable
-                style={[styles.modalCancelButton, { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" }]}
-                onPress={() => setShowSessionModal(false)}
-              >
-                <ThemedText>Annuler</ThemedText>
-              </Pressable>
+                  </View>
+                  <ThemedText type="small" style={styles.modalSessionExercises}>
+                    {session.exercises.length} exercice
+                    {session.exercises.length > 1 ? "s" : ""}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable
+              style={[
+                styles.modalCancelButton,
+                { borderColor: scheme === "dark" ? "#404040" : "#e2e8f0" },
+              ]}
+              onPress={() => setShowSessionModal(false)}
+            >
+              <ThemedText>Annuler</ThemedText>
             </Pressable>
           </Pressable>
-        </Modal>
-        
-        {/* Workout History Modal */}
-        <WorkoutHistoryModal
-          visible={showHistoryModal}
-          onClose={() => setShowHistoryModal(false)}
-          colorScheme={scheme}
-        />
+        </Pressable>
+      </Modal>
+
+      {/* Workout History Modal */}
+      <WorkoutHistoryModal
+        visible={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        colorScheme={scheme}
+      />
     </ThemedView>
   );
 }
@@ -516,7 +663,11 @@ type ActionButtonProps = {
   variant?: "primary" | "secondary";
 };
 
-const ActionButton = ({ label, onPress, variant = "primary" }: ActionButtonProps) => {
+const ActionButton = ({
+  label,
+  onPress,
+  variant = "primary",
+}: ActionButtonProps) => {
   return (
     <Pressable
       accessibilityRole="button"
@@ -526,7 +677,7 @@ const ActionButton = ({ label, onPress, variant = "primary" }: ActionButtonProps
           void impactAsync(
             variant === "primary"
               ? ImpactFeedbackStyle.Medium
-              : ImpactFeedbackStyle.Light
+              : ImpactFeedbackStyle.Light,
           );
         }
         onPress();
@@ -770,7 +921,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.5,
   },
-  
+
   streakContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -788,7 +939,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
   },
-  
+
   repCounterContainer: {
     alignItems: "center",
     gap: 12,
@@ -821,6 +972,20 @@ const styles = StyleSheet.create({
   repHint: {
     fontSize: 13,
     opacity: 0.7,
+    fontStyle: "italic",
+  },
+  autoDetectIndicator: {
+    alignItems: "center",
+    gap: 4,
+  },
+  autoDetectText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#22c55e",
+  },
+  autoDetectSubtext: {
+    fontSize: 11,
+    opacity: 0.6,
     fontStyle: "italic",
   },
   modalOverlay: {
@@ -883,5 +1048,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
   },
-
 });

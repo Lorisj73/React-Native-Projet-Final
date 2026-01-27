@@ -9,11 +9,13 @@ Migration complète de la gestion d'état locale vers **Zustand** avec middlewar
 ### 1. Architecture Zustand
 
 **Stores créés** :
+
 - `store/workout-store.ts` - Gestion complète des sessions d'entraînement
 - `store/settings-store.ts` - Préférences utilisateur et settings
 - `store/index.ts` - Export centralisé
 
 **Middlewares** :
+
 - Immer - Pour les mises à jour immuables
 - Persistence auto via AsyncStorage pour les settings
 
@@ -22,6 +24,7 @@ Migration complète de la gestion d'état locale vers **Zustand** avec middlewar
 Pour une migration en douceur, des hooks compatibles ont été créés :
 
 **Hooks store-backed** :
+
 - `hooks/workout/use-workout-session-store.ts` - Wrapper pour le workout store
 - `hooks/use-exercise-customization-store.ts` - Customisations d'exercices
 - `hooks/use-rest-day-settings-store.ts` - Gestion des jours de repos
@@ -50,8 +53,9 @@ Ces hooks fournissent **la même API** que les hooks originaux mais utilisent Zu
 ### Option 1 : Utiliser les hooks store-backed (Recommandé)
 
 **Avant** :
+
 ```typescript
-import { useWorkoutSession } from '@/hooks/workout';
+import { useWorkoutSession } from "@/hooks/workout";
 
 function MyComponent() {
   const { state, startSession, completeSet } = useWorkoutSession();
@@ -60,8 +64,9 @@ function MyComponent() {
 ```
 
 **Après** :
+
 ```typescript
-import { useWorkoutSessionWithStore } from '@/hooks/workout';
+import { useWorkoutSessionWithStore } from "@/hooks/workout";
 
 function MyComponent() {
   const { state, startSession, completeSet } = useWorkoutSessionWithStore();
@@ -72,14 +77,15 @@ function MyComponent() {
 ### Option 2 : Accès direct au store
 
 **Pour des performances optimales** :
+
 ```typescript
-import { useWorkoutStore } from '@/store';
+import { useWorkoutStore } from "@/store";
 
 function MyComponent() {
   // Sélection granulaire (re-render uniquement si phase change)
   const phase = useWorkoutStore((state) => state.state.phase);
   const completeSet = useWorkoutStore((state) => state.completeSet);
-  
+
   // ...
 }
 ```
@@ -87,19 +93,21 @@ function MyComponent() {
 ### Settings
 
 **Avant** :
+
 ```typescript
-import { useExerciseCustomization } from '@/hooks/use-exercise-customization';
+import { useExerciseCustomization } from "@/hooks/use-exercise-customization";
 
 const { getEffectiveExercise } = useExerciseCustomization();
 ```
 
 **Après** :
+
 ```typescript
-import { useExerciseCustomizationStore } from '@/hooks/use-exercise-customization-store';
+import { useExerciseCustomizationStore } from "@/hooks/use-exercise-customization-store";
 
 const { getEffectiveExercise } = useExerciseCustomizationStore();
 // Ou accès direct :
-import { useSettingsStore } from '@/store';
+import { useSettingsStore } from "@/store";
 const customizations = useSettingsStore((s) => s.exerciseCustomizations);
 ```
 
@@ -144,11 +152,13 @@ const customizations = useSettingsStore((s) => s.exerciseCustomizations);
 ## 📝 Prochaines étapes recommandées
 
 ### Court terme (Migration douce)
+
 1. Garder les hooks originaux pour compatibilité
 2. Utiliser les hooks store-backed dans nouveaux composants
 3. Migrer progressivement les composants existants
 
 ### Long terme (Optimisation)
+
 1. Remplacer les hooks store-backed par accès direct au store
 2. Supprimer les anciens hooks une fois migration terminée
 3. Ajouter Redux DevTools pour debugging
@@ -157,6 +167,7 @@ const customizations = useSettingsStore((s) => s.exerciseCustomizations);
 ## 🔍 Points d'attention
 
 ### Types readonly
+
 Les exercices sont définis comme `readonly WorkoutExercise[]` dans les types. Le store utilise des types mutables. Solution : spread operator lors du passage.
 
 ```typescript
@@ -164,10 +175,12 @@ workoutStore.setExercises([...CURRENT_EXERCISES]);
 ```
 
 ### Persistence
+
 - **Settings** : Auto-persisted via AsyncStorage
 - **Workout state** : Doit appeler explicitement les fonctions de persistence (SQLite)
 
 ### Exercise IDs
+
 Les `WorkoutExercise` du code n'ont pas encore d'`id`. Pour les sauvegarder en DB, il faut d'abord les récupérer via `getAllExercises()`.
 
 ## 🧪 Tests
@@ -175,7 +188,7 @@ Les `WorkoutExercise` du code n'ont pas encore d'`id`. Pour les sauvegarder en D
 Pour tester avec les stores :
 
 ```typescript
-import { useWorkoutStore } from '@/store';
+import { useWorkoutStore } from "@/store";
 
 // Dans setup de test
 const initialState = useWorkoutStore.getState();

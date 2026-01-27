@@ -1,6 +1,6 @@
 /**
  * SQLite Database Schema
- * 
+ *
  * Tables:
  * - programs: Workout programs (collections of sessions)
  * - sessions: Scheduled workout sessions
@@ -12,7 +12,7 @@
  * - streak_data: Streak tracking
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const CREATE_PROGRAMS_TABLE = `
   CREATE TABLE IF NOT EXISTS programs (
@@ -65,6 +65,8 @@ export const CREATE_SESSION_EXERCISES_TABLE = `
     time_per_set INTEGER,
     rest_seconds INTEGER NOT NULL,
     long_rest_seconds INTEGER NOT NULL,
+    exercise_type TEXT NOT NULL DEFAULT 'standard' CHECK(exercise_type IN ('standard', 'amrap', 'hiit', 'emom')),
+    exercise_config TEXT,
     FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
     FOREIGN KEY (exercise_id) REFERENCES exercises(id)
   );

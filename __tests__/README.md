@@ -9,6 +9,7 @@ Suite de tests unitaires pour valider la logique métier critique de l'applicati
 Les tests couvrent :
 
 ### 1. **Stores Zustand** (`store/__tests__/`)
+
 - ✅ Workout Store - Gestion d'état des sessions d'entraînement
   - Transitions de phase (idle → countdown → active → rest → finished)
   - Gestion du timer et des compteurs
@@ -25,13 +26,14 @@ Les tests couvrent :
   - Gestion d'erreurs
 
 ### 2. **Logique Métier** (`hooks/__tests__/`)
+
 - ✅ Utilitaires dates et streak
   - Calculs de dates (isYesterday, getTodayString)
   - Génération de clés de storage
   - Logique de streak consécutif
   - Gestion jour de repos
 
-- ✅ Hook Cold Streak  
+- ✅ Hook Cold Streak
   - Earning points (1 point / 6 jours)
   - Utilisation points pour restaurer streak
   - Reset streak
@@ -59,6 +61,7 @@ npm run test:coverage
 ## 📊 Objectifs de Coverage
 
 D'après `jest.config.js` :
+
 - Statements: 70%
 - Branches: 60%
 - Functions: 70%
@@ -81,12 +84,14 @@ hooks/
 ## 🔧 Configuration
 
 **jest.config.js** :
+
 - Preset: `jest-expo`
 - Transform ignore: zustand, immer, expo modules
 - Module mapper: `@/` alias
 - Setup file: `jest.setup.js`
 
 **jest.setup.js** :
+
 - Mocks: AsyncStorage, expo-haptics, expo-router, expo-sqlite
 - Date mock: Frozen at `2026-01-27T12:00:00Z`
 - Console warnings: Silenced
@@ -94,6 +99,7 @@ hooks/
 ## ✅ Tests Implémentés
 
 ### Workout Store (40 tests)
+
 - [x] Session initialization
 - [x] Phase transitions (start, pause, resume, complete, skip)
 - [x] Timer ticks (countdown, active, rest)
@@ -104,14 +110,16 @@ hooks/
 - [x] Reset workout
 
 ### Settings Store (20 tests)
+
 - [x] Exercise customizations (set, reset, reset all)
 - [x] Load/save customizations
 - [x] Rest day settings
-- [x] Notification settings  
+- [x] Notification settings
 - [x] Theme preferences
 - [x] Error handling (save/load failures)
 
 ### Workout Logic (30 tests)
+
 - [x] Date utilities (getTodayString, isYesterday)
 - [x] Storage keys generation
 - [x] Streak calculations
@@ -123,6 +131,7 @@ hooks/
 - [x] Time mode logic
 
 ### Cold Streak Hook (15 tests)
+
 - [x] Initialization
 - [x] Load existing data
 - [x] Record workout (increment days)
@@ -136,35 +145,38 @@ hooks/
 ## 🎨 Exemples de Tests
 
 ### Test d'un Store Zustand
+
 ```typescript
-it('should start workout with countdown phase', () => {
+it("should start workout with countdown phase", () => {
   const { startWorkout } = useWorkoutStore.getState();
   startWorkout();
-  
+
   const newState = useWorkoutStore.getState();
-  expect(newState.state.phase).toBe('countdown');
+  expect(newState.state.phase).toBe("countdown");
   expect(newState.sessionStartAt).toBeTruthy();
 });
 ```
 
 ### Test de Logique Métier
+
 ```typescript
-it('should return true for consecutive dates', () => {
-  expect(isYesterday('2026-01-26', '2026-01-27')).toBe(true);
-  expect(isYesterday('2025-12-31', '2026-01-01')).toBe(true);
+it("should return true for consecutive dates", () => {
+  expect(isYesterday("2026-01-26", "2026-01-27")).toBe(true);
+  expect(isYesterday("2025-12-31", "2026-01-01")).toBe(true);
 });
 ```
 
 ### Test de Hook React
+
 ```typescript
-it('should award point every 6 days', async () => {
+it("should award point every 6 days", async () => {
   mockLoadData({ points: 0, consecutiveDays: 5 });
-  
+
   const { result } = renderHook(() => useColdStreak());
   await act(async () => {
     await result.current.recordWorkout();
   });
-  
+
   expect(result.current.points).toBe(1);
 });
 ```
@@ -174,6 +186,7 @@ it('should award point every 6 days', async () => {
 **Problème actuel avec Expo** : Les tests ont des problèmes d'import avec `expo/src/winter/runtime.native.ts`. C'est une limitation connue de jest-expo avec Expo SDK 54.
 
 **Solutions possibles** :
+
 1. ✅ Les tests de logique pure fonctionnent (workout-logic.test.ts)
 2. ⚠️ Les tests de stores Zustand ont besoin de configuration supplémentaire
 3. 🔄 Upgrade vers Expo SDK 55+ quand disponible
@@ -183,7 +196,8 @@ it('should award point every 6 days', async () => {
 
 **Avant** : ❌ Aucun test - Exigence bloquante non remplie
 
-**Maintenant** : 
+**Maintenant** :
+
 - ✅ 105+ tests écrits
 - ✅ Coverage de la logique critique
 - ✅ Tests stores, hooks, utilitaires

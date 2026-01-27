@@ -18,6 +18,7 @@ Manages all workout session-related state:
 - **Repetitions**: current and target reps for repetition-based exercises
 
 **Actions**:
+
 - Phase transitions (start, pause, resume, complete, skip)
 - Timer management (tick, start/stop)
 - Reps increment/decrement
@@ -34,6 +35,7 @@ Manages user preferences and settings:
 - **Theme**: color scheme preference
 
 **Actions**:
+
 - Load/save settings to AsyncStorage (auto-saving)
 - Update individual settings
 - Reset customizations
@@ -43,7 +45,7 @@ Manages user preferences and settings:
 ### Importing Stores
 
 ```typescript
-import { useWorkoutStore, useSettingsStore } from '@/store';
+import { useWorkoutStore, useSettingsStore } from "@/store";
 ```
 
 ### Using in Components
@@ -53,10 +55,10 @@ function MyComponent() {
   // Access specific state
   const phase = useWorkoutStore((state) => state.state.phase);
   const completeSet = useWorkoutStore((state) => state.completeSet);
-  
+
   // Or access entire store
   const workoutStore = useWorkoutStore();
-  
+
   return (
     <View>
       <Text>Phase: {phase}</Text>
@@ -71,7 +73,7 @@ function MyComponent() {
 For backward compatibility and convenience, store-backed hooks are available:
 
 - `useWorkoutSessionWithStore()` - Complete workout session management
-- `useExerciseCustomizationStore()` - Exercise customization management  
+- `useExerciseCustomizationStore()` - Exercise customization management
 - `useRestDaySettingsStore()` - Rest day settings management
 - `useWorkoutNotificationsStore()` - Notification settings management
 
@@ -89,11 +91,13 @@ These hooks provide the same API as the original hooks but use Zustand stores in
 ## Migration Guide
 
 ### Old Hook Pattern
+
 ```typescript
 const { state, startSession } = useWorkoutSession();
 ```
 
 ### New Store Pattern
+
 ```typescript
 // Option 1: Direct store access
 const state = useWorkoutStore((state) => state.state);
@@ -135,10 +139,11 @@ Both patterns work identically. Choose based on your preference and use case.
 ## Best Practices
 
 1. **Selective Subscriptions**: Only subscribe to the state you need
+
    ```typescript
    // Good
    const phase = useWorkoutStore((state) => state.state.phase);
-   
+
    // Avoid (causes re-renders on any store change)
    const store = useWorkoutStore();
    ```

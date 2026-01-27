@@ -3,16 +3,48 @@
  * Singleton pattern for database access
  */
 
-import * as SQLite from 'expo-sqlite';
+import * as SQLite from "expo-sqlite";
 import {
     ALL_TABLES,
     CREATE_INDEXES,
     INIT_STREAK_DATA,
-    SEED_DEFAULT_EXERCISES
-} from './schema';
+    SCHEMA_VERSION,
+    SEED_DEFAULT_EXERCISES,
+} from "./schema";
 
 let db: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+/**
+ * Run database migrations
+ */
+async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
+  // Get current schema version
+  const result = await database.getFirstAsync<{ user_version: number }>(
+    "PRAGMA user_version",
+  );
+  const currentVersion = result?.user_version ?? 0;
+
+  console.log(
+    `Current schema version: ${currentVersion}, Target: ${SCHEMA_VERSION}`,
+  );
+
+  if (currentVersion < SCHEMA_VERSION) {
+    // Run migrations in sequence
+    if (currentVersion < 2) {
+      console.log("Running migration to version 2...");
+      // Add exercise_type and exercise_config columns to session_exercises
+      await database.execAsync(`
+        ALTER TABLE session_exercises ADD COLUMN exercise_type TEXT NOT NULL DEFAULT 'standard' CHECK(exercise_type IN ('standard', 'amrap', 'hiit', 'emom'));
+        ALTER TABLE session_exercises ADD COLUMN exercise_config TEXT;
+      `);
+    }
+
+    // Update schema version
+    await database.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    console.log(`✅ Migrated to schema version ${SCHEMA_VERSION}`);
+  }
+}
 
 /**
  * Initialize database and create tables
@@ -35,7 +67,7 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
 
     while (retries > 0) {
       try {
-        const database = await SQLite.openDatabaseAsync('workout.db');
+        const database = await SQLite.openDatabaseAsync("workout.db");
 
         // Enable foreign keys and WAL mode for better concurrency
         await database.execAsync(`
@@ -50,26 +82,34 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
           ...CREATE_INDEXES,
           SEED_DEFAULT_EXERCISES,
           INIT_STREAK_DATA,
-        ].join('\n');
+        ].join("\n");
 
         await database.execAsync(allSQL);
 
+        // Run migrations
+        await runMigrations(database);
+
         db = database;
-        console.log('✅ Database initialized successfully');
+        console.log("✅ Database initialized successfully");
         return database;
       } catch (error) {
         lastError = error as Error;
         retries--;
-        
+
         if (retries > 0) {
-          console.warn(`⚠️ Database initialization attempt failed, retrying... (${retries} attempts left)`);
+          console.warn(
+            `⚠️ Database initialization attempt failed, retrying... (${retries} attempts left)`,
+          );
           // Wait a bit before retrying
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          await new Promise((resolve) => setTimeout(resolve, 1000));
         }
       }
     }
 
-    console.error('❌ Database initialization failed after all retries:', lastError);
+    console.error(
+      "❌ Database initialization failed after all retries:",
+      lastError,
+    );
     initPromise = null; // Reset on error so it can be retried
     throw lastError;
   })();
@@ -82,7 +122,7 @@ export async function initDatabase(): Promise<SQLite.SQLiteDatabase> {
  */
 export function getDatabase(): SQLite.SQLiteDatabase {
   if (!db) {
-    throw new Error('Database not initialized. Call initDatabase() first.');
+    throw new Error("Database not initialized. Call initDatabase() first.");
   }
   return db;
 }
@@ -95,7 +135,7 @@ export async function closeDatabase(): Promise<void> {
     await db.closeAsync();
     db = null;
     initPromise = null;
-    console.log('✅ Database closed');
+    console.log("✅ Database closed");
   }
 }
 
@@ -104,7 +144,7 @@ export async function closeDatabase(): Promise<void> {
  */
 export async function resetDatabase(): Promise<void> {
   const database = getDatabase();
-  
+
   await database.execAsync(`
     DROP TABLE IF EXISTS daily_progress;
     DROP TABLE IF EXISTS streak_data;
@@ -117,8 +157,8 @@ export async function resetDatabase(): Promise<void> {
     DROP TABLE IF EXISTS programs;
   `);
 
-  console.log('✅ Database reset');
-  
+  console.log("✅ Database reset");
+
   // Reinitialize
   db = null;
   initPromise = null;
@@ -129,16 +169,16 @@ export async function resetDatabase(): Promise<void> {
  * Execute a transaction
  */
 export async function executeTransaction(
-  callback: (db: SQLite.SQLiteDatabase) => Promise<void>
+  callback: (db: SQLite.SQLiteDatabase) => Promise<void>,
 ): Promise<void> {
   const database = getDatabase();
-  
+
   try {
-    await database.execAsync('BEGIN TRANSACTION;');
+    await database.execAsync("BEGIN TRANSACTION;");
     await callback(database);
-    await database.execAsync('COMMIT;');
+    await database.execAsync("COMMIT;");
   } catch (error) {
-    await database.execAsync('ROLLBACK;');
+    await database.execAsync("ROLLBACK;");
     throw error;
   }
 }
@@ -147,7 +187,7 @@ export async function executeTransaction(
  * Get current ISO date string (YYYY-MM-DD)
  */
 export function getCurrentDateString(): string {
-  return new Date().toISOString().split('T')[0];
+  return new Date().toISOString().split("T")[0];
 }
 
 /**

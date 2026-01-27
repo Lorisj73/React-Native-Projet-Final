@@ -27,14 +27,16 @@ Requis : Support des 3 types de séances
 Implémenté :
 
 - Types définis dans schema et formulaires
-- Sélecteur UI dans création séance
+- Sélecteur UI dans création séance (per-exercise type configuration)
 - Store Zustand avec état spécifique (rounds, intervals, time limits)
 - Logique d'exécution différenciée :
   - AMRAP: cycles exercises, tracks rounds, time-limited
   - HIIT: fixed work/rest intervals, auto-advances
   - EMOM: every-minute-on-the-minute with calculated rest
+  - **EMOM AUTO-REP**: Détection automatique répétitions via accéléromètre
 - Tests complets (10+ test cases par type)
-  Status : ✅ COMPLET - Tous les types de séances fonctionnels
+- Configuration JSON stockée en DB pour chaque exercice
+  Status : ✅ COMPLET - Tous les types de séances fonctionnels avec auto-détection EMOM
 
 4️⃣ Gestion d'état global ✅ TERMINÉ
 Requis : Zustand ou Redux Toolkit

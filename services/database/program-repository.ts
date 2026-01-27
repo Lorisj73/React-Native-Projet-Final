@@ -2,7 +2,7 @@
  * Repository for program and session management
  */
 
-import { getCurrentDateTimeString, getDatabase } from './db';
+import { getCurrentDateTimeString, getDatabase } from "./db";
 
 export interface Program {
   id: number;
@@ -16,7 +16,7 @@ export interface Session {
   id: number;
   program_id: number | null;
   name: string;
-  type: 'standard' | 'amrap' | 'hiit' | 'emom';
+  type: "standard" | "amrap" | "hiit" | "emom";
   scheduled_date: string | null;
   scheduled_time: string | null;
   recurrence: string | null;
@@ -40,7 +40,7 @@ export interface Exercise {
   id: number;
   name: string;
   description: string | null;
-  mode: 'repetition' | 'time';
+  mode: "repetition" | "time";
   default_sets: number;
   default_time_per_set: number | null;
   default_rest_seconds: number;
@@ -54,16 +54,17 @@ export interface Exercise {
 export async function getAllPrograms(): Promise<Program[]> {
   const db = getDatabase();
   return await db.getAllAsync<Program>(
-    'SELECT * FROM programs ORDER BY updated_at DESC'
+    "SELECT * FROM programs ORDER BY updated_at DESC",
   );
 }
 
 export async function getProgramById(id: number): Promise<Program | null> {
   const db = getDatabase();
-  return await db.getFirstAsync<Program>(
-    'SELECT * FROM programs WHERE id = ?',
-    [id]
-  ) ?? null;
+  return (
+    (await db.getFirstAsync<Program>("SELECT * FROM programs WHERE id = ?", [
+      id,
+    ])) ?? null
+  );
 }
 
 export async function createProgram(data: {
@@ -72,48 +73,51 @@ export async function createProgram(data: {
 }): Promise<number> {
   const db = getDatabase();
   const now = getCurrentDateTimeString();
-  
+
   const result = await db.runAsync(
-    'INSERT INTO programs (name, description, created_at, updated_at) VALUES (?, ?, ?, ?)',
-    [data.name, data.description ?? null, now, now]
+    "INSERT INTO programs (name, description, created_at, updated_at) VALUES (?, ?, ?, ?)",
+    [data.name, data.description ?? null, now, now],
   );
-  
+
   return result.lastInsertRowId;
 }
 
-export async function updateProgram(id: number, data: {
-  name?: string;
-  description?: string;
-}): Promise<void> {
+export async function updateProgram(
+  id: number,
+  data: {
+    name?: string;
+    description?: string;
+  },
+): Promise<void> {
   const db = getDatabase();
   const now = getCurrentDateTimeString();
-  
+
   const updates: string[] = [];
   const values: any[] = [];
-  
+
   if (data.name !== undefined) {
-    updates.push('name = ?');
+    updates.push("name = ?");
     values.push(data.name);
   }
-  
+
   if (data.description !== undefined) {
-    updates.push('description = ?');
+    updates.push("description = ?");
     values.push(data.description);
   }
-  
-  updates.push('updated_at = ?');
+
+  updates.push("updated_at = ?");
   values.push(now);
   values.push(id);
-  
+
   await db.runAsync(
-    `UPDATE programs SET ${updates.join(', ')} WHERE id = ?`,
-    values
+    `UPDATE programs SET ${updates.join(", ")} WHERE id = ?`,
+    values,
   );
 }
 
 export async function deleteProgram(id: number): Promise<void> {
   const db = getDatabase();
-  await db.runAsync('DELETE FROM programs WHERE id = ?', [id]);
+  await db.runAsync("DELETE FROM programs WHERE id = ?", [id]);
 }
 
 /* -------------------- Sessions -------------------- */
@@ -121,52 +125,55 @@ export async function deleteProgram(id: number): Promise<void> {
 export async function getAllSessions(): Promise<Session[]> {
   const db = getDatabase();
   return await db.getAllAsync<Session>(
-    'SELECT * FROM sessions ORDER BY created_at DESC'
+    "SELECT * FROM sessions ORDER BY created_at DESC",
   );
 }
 
-export async function getSessionsByProgram(programId: number): Promise<Session[]> {
+export async function getSessionsByProgram(
+  programId: number,
+): Promise<Session[]> {
   const db = getDatabase();
   return await db.getAllAsync<Session>(
-    'SELECT * FROM sessions WHERE program_id = ? ORDER BY created_at DESC',
-    [programId]
+    "SELECT * FROM sessions WHERE program_id = ? ORDER BY created_at DESC",
+    [programId],
   );
 }
 
 export async function getSessionById(id: number): Promise<Session | null> {
   const db = getDatabase();
-  return await db.getFirstAsync<Session>(
-    'SELECT * FROM sessions WHERE id = ?',
-    [id]
-  ) ?? null;
+  return (
+    (await db.getFirstAsync<Session>("SELECT * FROM sessions WHERE id = ?", [
+      id,
+    ])) ?? null
+  );
 }
 
 export async function getUpcomingSessions(): Promise<Session[]> {
   const db = getDatabase();
-  const today = new Date().toISOString().split('T')[0];
-  
+  const today = new Date().toISOString().split("T")[0];
+
   return await db.getAllAsync<Session>(
     `SELECT * FROM sessions 
      WHERE scheduled_date >= ? 
      ORDER BY scheduled_date ASC, scheduled_time ASC`,
-    [today]
+    [today],
   );
 }
 
 export async function getTodaySessions(): Promise<Session[]> {
   const db = getDatabase();
-  const today = new Date().toISOString().split('T')[0];
-  
+  const today = new Date().toISOString().split("T")[0];
+
   return await db.getAllAsync<Session>(
-    'SELECT * FROM sessions WHERE scheduled_date = ? ORDER BY scheduled_time ASC',
-    [today]
+    "SELECT * FROM sessions WHERE scheduled_date = ? ORDER BY scheduled_time ASC",
+    [today],
   );
 }
 
 export async function createSession(data: {
   program_id?: number;
   name: string;
-  type: 'standard' | 'amrap' | 'hiit' | 'emom';
+  type: "standard" | "amrap" | "hiit" | "emom";
   scheduled_date?: string;
   scheduled_time?: string;
   recurrence?: string;
@@ -174,7 +181,7 @@ export async function createSession(data: {
 }): Promise<number> {
   const db = getDatabase();
   const now = getCurrentDateTimeString();
-  
+
   const result = await db.runAsync(
     `INSERT INTO sessions 
      (program_id, name, type, scheduled_date, scheduled_time, recurrence, is_template, created_at, updated_at)
@@ -188,73 +195,78 @@ export async function createSession(data: {
       data.recurrence ?? null,
       data.is_template ? 1 : 0,
       now,
-      now
-    ]
+      now,
+    ],
   );
-  
+
   return result.lastInsertRowId;
 }
 
-export async function updateSession(id: number, data: Partial<{
-  name: string;
-  type: 'standard' | 'amrap' | 'hiit' | 'emom';
-  scheduled_date: string;
-  scheduled_time: string;
-  recurrence: string;
-}>): Promise<void> {
+export async function updateSession(
+  id: number,
+  data: Partial<{
+    name: string;
+    type: "standard" | "amrap" | "hiit" | "emom";
+    scheduled_date: string;
+    scheduled_time: string;
+    recurrence: string;
+  }>,
+): Promise<void> {
   const db = getDatabase();
   const now = getCurrentDateTimeString();
-  
+
   const updates: string[] = [];
   const values: any[] = [];
-  
+
   if (data.name !== undefined) {
-    updates.push('name = ?');
+    updates.push("name = ?");
     values.push(data.name);
   }
-  
+
   if (data.type !== undefined) {
-    updates.push('type = ?');
+    updates.push("type = ?");
     values.push(data.type);
   }
-  
+
   if (data.scheduled_date !== undefined) {
-    updates.push('scheduled_date = ?');
+    updates.push("scheduled_date = ?");
     values.push(data.scheduled_date);
   }
-  
+
   if (data.scheduled_time !== undefined) {
-    updates.push('scheduled_time = ?');
+    updates.push("scheduled_time = ?");
     values.push(data.scheduled_time);
   }
-  
+
   if (data.recurrence !== undefined) {
-    updates.push('recurrence = ?');
+    updates.push("recurrence = ?");
     values.push(data.recurrence);
   }
-  
-  updates.push('updated_at = ?');
+
+  updates.push("updated_at = ?");
   values.push(now);
   values.push(id);
-  
+
   await db.runAsync(
-    `UPDATE sessions SET ${updates.join(', ')} WHERE id = ?`,
-    values
+    `UPDATE sessions SET ${updates.join(", ")} WHERE id = ?`,
+    values,
   );
 }
 
 export async function deleteSession(id: number): Promise<void> {
   const db = getDatabase();
-  await db.runAsync('DELETE FROM sessions WHERE id = ?', [id]);
+  await db.runAsync("DELETE FROM sessions WHERE id = ?", [id]);
 }
 
 /* -------------------- Session Exercises -------------------- */
 
-export async function getSessionExercises(sessionId: number): Promise<SessionExercise[]> {
+export async function getSessionExercises(
+  sessionId: number,
+): Promise<SessionExercise[]> {
   const db = getDatabase();
   return await db.getAllAsync<SessionExercise>(
-    'SELECT * FROM session_exercises WHERE session_id = ? ORDER BY order_index ASC',
-    [sessionId]
+    "SELECT * FROM session_exercises WHERE session_id = ? ORDER BY order_index ASC",
+    [sessionId],
   );
 }
 
@@ -266,13 +278,15 @@ export async function addExerciseToSession(data: {
   time_per_set?: number;
   rest_seconds: number;
   long_rest_seconds: number;
+  exercise_type?: string;
+  exercise_config?: string;
 }): Promise<number> {
   const db = getDatabase();
-  
+
   const result = await db.runAsync(
     `INSERT INTO session_exercises 
-     (session_id, exercise_id, order_index, sets, time_per_set, rest_seconds, long_rest_seconds)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     (session_id, exercise_id, order_index, sets, time_per_set, rest_seconds, long_rest_seconds, exercise_type, exercise_config)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       data.session_id,
       data.exercise_id,
@@ -280,28 +294,35 @@ export async function addExerciseToSession(data: {
       data.sets,
       data.time_per_set ?? null,
       data.rest_seconds,
-      data.long_rest_seconds
-    ]
+      data.long_rest_seconds,
+      data.exercise_type ?? "standard",
+      data.exercise_config ?? null,
+    ],
   );
-  
+
   return result.lastInsertRowId;
 }
 
 export async function removeExerciseFromSession(id: number): Promise<void> {
   const db = getDatabase();
-  await db.runAsync('DELETE FROM session_exercises WHERE id = ?', [id]);
+  await db.runAsync("DELETE FROM session_exercises WHERE id = ?", [id]);
 }
 
 export async function deleteSessionExercises(sessionId: number): Promise<void> {
   const db = getDatabase();
-  await db.runAsync('DELETE FROM session_exercises WHERE session_id = ?', [sessionId]);
+  await db.runAsync("DELETE FROM session_exercises WHERE session_id = ?", [
+    sessionId,
+  ]);
 }
 
-export async function updateSessionExerciseOrder(id: number, newOrder: number): Promise<void> {
+export async function updateSessionExerciseOrder(
+  id: number,
+  newOrder: number,
+): Promise<void> {
   const db = getDatabase();
   await db.runAsync(
-    'UPDATE session_exercises SET order_index = ? WHERE id = ?',
-    [newOrder, id]
+    "UPDATE session_exercises SET order_index = ? WHERE id = ?",
+    [newOrder, id],
   );
 }
 
@@ -310,22 +331,23 @@ export async function updateSessionExerciseOrder(id: number, newOrder: number): 
 export async function getAllExercises(): Promise<Exercise[]> {
   const db = getDatabase();
   return await db.getAllAsync<Exercise>(
-    'SELECT * FROM exercises ORDER BY is_custom ASC, name ASC'
+    "SELECT * FROM exercises ORDER BY is_custom ASC, name ASC",
   );
 }
 
 export async function getExerciseById(id: number): Promise<Exercise | null> {
   const db = getDatabase();
-  return await db.getFirstAsync<Exercise>(
-    'SELECT * FROM exercises WHERE id = ?',
-    [id]
-  ) ?? null;
+  return (
+    (await db.getFirstAsync<Exercise>("SELECT * FROM exercises WHERE id = ?", [
+      id,
+    ])) ?? null
+  );
 }
 
 export async function createCustomExercise(data: {
   name: string;
   description?: string;
-  mode: 'repetition' | 'time';
+  mode: "repetition" | "time";
   default_sets?: number;
   default_time_per_set?: number;
   default_rest_seconds?: number;
@@ -333,7 +355,7 @@ export async function createCustomExercise(data: {
 }): Promise<number> {
   const db = getDatabase();
   const now = getCurrentDateTimeString();
-  
+
   const result = await db.runAsync(
     `INSERT INTO exercises 
      (name, description, mode, default_sets, default_time_per_set, default_rest_seconds, default_long_rest_seconds, is_custom, created_at)
@@ -346,15 +368,17 @@ export async function createCustomExercise(data: {
       data.default_time_per_set ?? null,
       data.default_rest_seconds ?? 90,
       data.default_long_rest_seconds ?? 180,
-      now
-    ]
+      now,
+    ],
   );
-  
+
   return result.lastInsertRowId;
 }
 
 export async function deleteExercise(id: number): Promise<void> {
   const db = getDatabase();
   // Only allow deleting custom exercises
-  await db.runAsync('DELETE FROM exercises WHERE id = ? AND is_custom = 1', [id]);
+  await db.runAsync("DELETE FROM exercises WHERE id = ? AND is_custom = 1", [
+    id,
+  ]);
 }
