@@ -7,9 +7,9 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useTodaySessions } from "@/hooks/use-today-sessions";
 import { useWorkoutSession } from "@/hooks/workout";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { useMemo, useState, useEffect, useCallback } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View, Modal } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 export default function HomeScreen() {
   const todaySessions = useTodaySessions();

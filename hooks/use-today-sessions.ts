@@ -2,15 +2,13 @@
  * Hook to manage today's workout sessions
  */
 
-import { useCallback, useEffect, useState } from 'react';
 import {
-  getTodaySessions,
-  getSessionExercises,
-  getExerciseById,
-  type Session,
-  type SessionExercise,
-  type Exercise,
+    getExerciseById,
+    getSessionExercises,
+    getTodaySessions,
+    type Session
 } from '@/services/database';
+import { useCallback, useEffect, useState } from 'react';
 import { WorkoutExercise } from './workout/types';
 
 export interface TodaySession extends Session {

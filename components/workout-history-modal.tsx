@@ -1,20 +1,19 @@
-import { ThemedText } from "./themed-text";
-import { ThemedView } from "./themed-view";
 import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import {
-  getAllWorkoutHistory,
-  getWorkoutStats,
-  type WorkoutHistory,
+    getAllWorkoutHistory,
+    getWorkoutStats,
+    type WorkoutHistory,
 } from "@/services/database";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  View,
+    ActivityIndicator,
+    FlatList,
+    Modal,
+    Pressable,
+    StyleSheet,
+    View,
 } from "react-native";
+import { ThemedText } from "./themed-text";
 
 interface WorkoutHistoryModalProps {
   visible: boolean;

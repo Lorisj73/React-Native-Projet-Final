@@ -2,23 +2,23 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import {
-  deleteSession,
-  getSessionById,
-  getSessionExercises,
-  getExerciseById,
-  type Session,
-  type SessionExercise,
-  type Exercise,
+    deleteSession,
+    getExerciseById,
+    getSessionById,
+    getSessionExercises,
+    type Exercise,
+    type Session,
+    type SessionExercise,
 } from "@/services/database";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
+    ActivityIndicator,
+    Alert,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View,
 } from "react-native";
 
 interface ExerciseWithDetails extends SessionExercise {

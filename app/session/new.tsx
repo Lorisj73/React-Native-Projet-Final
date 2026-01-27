@@ -1,19 +1,17 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useSemanticColors } from "@/hooks/use-semantic-colors";
-import { createSession, getAllExercises, addExerciseToSession, type Exercise } from "@/services/database";
+import { addExerciseToSession, createSession, getAllExercises, type Exercise } from "@/services/database";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-  Switch,
-  Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    View
 } from "react-native";
 import { z } from "zod";
 

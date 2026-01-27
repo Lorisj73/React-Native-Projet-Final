@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EXERCISES, WorkoutExercise, ExerciseMode, CustomExerciseSettings } from './workout/types';
+import { useCallback, useEffect, useState } from 'react';
+import { CustomExerciseSettings, ExerciseMode, EXERCISES, WorkoutExercise } from './workout/types';
 
 export interface EnhancedCustomExercise {
   originalName: string;

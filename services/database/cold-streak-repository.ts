@@ -3,7 +3,7 @@
  * Handles cold streak points and restoration logic
  */
 
-import { getDatabase, getCurrentDateTimeString } from './db';
+import { getCurrentDateTimeString, getDatabase } from './db';
 
 export interface ColdStreakData {
   points: number;

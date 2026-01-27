@@ -1,11 +1,11 @@
-import { StyleSheet, View, ScrollView, Pressable, Modal } from 'react-native';
-import { ThemedText } from './themed-text';
-import { useCallback, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { STORAGE_KEY_PREFIX } from '@/hooks/workout/types';
-import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
 import { useRestDaySettings } from '@/hooks/use-rest-day-settings';
+import { STORAGE_KEY_PREFIX } from '@/hooks/workout/types';
 import { getAllSessions, Session } from '@/services/database';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
+import { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ThemedText } from './themed-text';
 
 interface CalendarDay {
   date: string; // YYYY-MM-DD

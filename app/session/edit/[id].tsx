@@ -1,23 +1,23 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import { useExerciseCustomization } from "@/hooks/use-exercise-customization";
 import { useRestDaySettings } from "@/hooks/use-rest-day-settings";
+import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import {
-  updateSession,
-  getSessionById,
-  getSessionExercises,
-  getAllExercises,
-  deleteSessionExercises,
-  addExerciseToSession,
-  type Session,
+    addExerciseToSession,
+    deleteSessionExercises,
+    getAllExercises,
+    getSessionById,
+    getSessionExercises,
+    updateSession,
+    type Session,
 } from "@/services/database";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useState, useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { Pressable, ScrollView, StyleSheet, TextInput, View, Platform, ActivityIndicator } from "react-native";
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { z } from "zod";
 
 const programSchema = z.object({

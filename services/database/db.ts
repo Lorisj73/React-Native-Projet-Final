@@ -5,11 +5,10 @@
 
 import * as SQLite from 'expo-sqlite';
 import {
-  ALL_TABLES,
-  CREATE_INDEXES,
-  INIT_STREAK_DATA,
-  SCHEMA_VERSION,
-  SEED_DEFAULT_EXERCISES,
+    ALL_TABLES,
+    CREATE_INDEXES,
+    INIT_STREAK_DATA,
+    SEED_DEFAULT_EXERCISES
 } from './schema';
 
 let db: SQLite.SQLiteDatabase | null = null;

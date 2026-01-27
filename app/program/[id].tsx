@@ -2,21 +2,21 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import {
-  deleteSession,
-  getProgramById,
-  getSessionsByProgram,
-  type Program,
-  type Session,
+    deleteSession,
+    getProgramById,
+    getSessionsByProgram,
+    type Program,
+    type Session,
 } from "@/services/database";
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  View,
+    ActivityIndicator,
+    FlatList,
+    Pressable,
+    RefreshControl,
+    StyleSheet,
+    View,
 } from "react-native";
 
 export default function ProgramDetailScreen() {

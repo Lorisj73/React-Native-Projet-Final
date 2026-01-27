@@ -17,9 +17,9 @@ import {
     saveCommentsForDate,
     saveDailyProgress,
     saveWorkoutHistory,
-    updateWorkoutHistory,
     saveWorkoutSet,
     updateStreakOnCompletion,
+    updateWorkoutHistory,
 } from "./persistence";
 import {
     ACTIVE_MIN_SECONDS_BEFORE_ACTION,

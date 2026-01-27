@@ -1,13 +1,12 @@
-import { ImpactFeedbackStyle } from "expo-haptics";
-import React, { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, Switch, TextInput, Pressable } from "react-native";
+import { ExerciseSettingsCard } from "@/components/exercise-settings";
 import { HapticPressable } from "@/components/haptic-pressable";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { useSemanticColors } from "@/hooks/use-semantic-colors";
-import { useRestDaySettings, DayOfWeek } from "@/hooks/use-rest-day-settings";
-import { useWorkoutSession } from "@/hooks/workout";
 import { useExerciseCustomization } from "@/hooks/use-exercise-customization";
-import { ExerciseSettingsCard } from "@/components/exercise-settings";
+import { useRestDaySettings } from "@/hooks/use-rest-day-settings";
+import { useSemanticColors } from "@/hooks/use-semantic-colors";
+import { ImpactFeedbackStyle } from "expo-haptics";
+import React, { useCallback, useState } from "react";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 
 type ThemeOption = {
   id: string;

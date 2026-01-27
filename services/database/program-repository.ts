@@ -2,7 +2,7 @@
  * Repository for program and session management
  */
 
-import { getDatabase, getCurrentDateTimeString } from './db';
+import { getCurrentDateTimeString, getDatabase } from './db';
 
 export interface Program {
   id: number;

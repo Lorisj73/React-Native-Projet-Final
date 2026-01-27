@@ -1,7 +1,7 @@
-import { Modal, StyleSheet, View, Pressable } from 'react-native';
-import { ThemedText } from './themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ThemedText } from './themed-text';
 
 export interface CheatPopupProps {
   visible: boolean;

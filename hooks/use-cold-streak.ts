@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
 import {
-  loadColdStreakData,
-  saveColdStreakData,
-  resetColdStreakData,
-  type ColdStreakData,
+    loadColdStreakData,
+    saveColdStreakData,
+    type ColdStreakData
 } from '@/services/database/cold-streak-repository';
+import { useCallback, useEffect, useState } from 'react';
 
 interface ColdStreakState {
   points: number;

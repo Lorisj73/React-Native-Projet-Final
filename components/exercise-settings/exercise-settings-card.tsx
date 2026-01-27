@@ -1,9 +1,9 @@
-import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Switch } from 'react-native';
-import { useSemanticColors } from '@/hooks/use-semantic-colors';
-import { WorkoutExercise, ExerciseMode } from '@/hooks/workout/types';
 import { HapticPressable } from '@/components/haptic-pressable';
+import { useSemanticColors } from '@/hooks/use-semantic-colors';
+import { ExerciseMode, WorkoutExercise } from '@/hooks/workout/types';
 import { ImpactFeedbackStyle } from 'expo-haptics';
+import React, { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 interface ExerciseSettingsCardProps {
   exercise: WorkoutExercise;

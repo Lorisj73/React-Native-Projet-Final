@@ -1,7 +1,7 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useSemanticColors } from "@/hooks/use-semantic-colors";
-import { Session, getAllSessions, deleteSession } from "@/services/database";
+import { Session, deleteSession, getAllSessions } from "@/services/database";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";

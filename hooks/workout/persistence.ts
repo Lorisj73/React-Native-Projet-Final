@@ -5,16 +5,6 @@
  */
 
 export {
-  loadDailyProgress,
-  saveDailyProgress,
-  clearTodayProgress,
-  loadStreak,
-  updateStreakOnCompletion,
-  resetStreak,
-  loadCommentsForDate,
-  saveCommentsForDate,
-  saveWorkoutHistory,
-  updateWorkoutHistory,
-  saveWorkoutSet,
-  type WorkoutComments,
+    clearTodayProgress, loadCommentsForDate, loadDailyProgress, loadStreak, resetStreak, saveCommentsForDate, saveDailyProgress, saveWorkoutHistory, saveWorkoutSet, updateStreakOnCompletion, updateWorkoutHistory, type WorkoutComments
 } from '@/services/database/workout-repository';
+

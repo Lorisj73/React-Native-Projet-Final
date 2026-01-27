@@ -3,8 +3,8 @@
  * Handles daily progress, streak, comments using SQLite
  */
 
-import { getDatabase, getCurrentDateString, getCurrentDateTimeString } from './db';
 import type { DayOfWeek } from '@/hooks/use-rest-day-settings';
+import { getCurrentDateString, getCurrentDateTimeString, getDatabase } from './db';
 
 /**
  * Load completed exercise indexes for a given date

@@ -1,15 +1,15 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { useSemanticColors } from "@/hooks/use-semantic-colors";
 import { useExerciseCustomization } from "@/hooks/use-exercise-customization";
 import { useRestDaySettings } from "@/hooks/use-rest-day-settings";
-import { createSession, getAllExercises, addExerciseToSession } from "@/services/database";
+import { useSemanticColors } from "@/hooks/use-semantic-colors";
+import { addExerciseToSession, createSession, getAllExercises } from "@/services/database";
 import { zodResolver } from "@hookform/resolvers/zod";
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from "expo-router";
 import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Pressable, ScrollView, StyleSheet, TextInput, View, Platform } from "react-native";
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { z } from "zod";
 
 const programSchema = z.object({
