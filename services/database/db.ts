@@ -33,11 +33,28 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     // Run migrations in sequence
     if (currentVersion < 2) {
       console.log("Running migration to version 2...");
-      // Add exercise_type and exercise_config columns to session_exercises
-      await database.execAsync(`
-        ALTER TABLE session_exercises ADD COLUMN exercise_type TEXT NOT NULL DEFAULT 'standard' CHECK(exercise_type IN ('standard', 'amrap', 'hiit', 'emom'));
-        ALTER TABLE session_exercises ADD COLUMN exercise_config TEXT;
-      `);
+      
+      // Check if columns already exist
+      const tableInfo = await database.getAllAsync<{ name: string }>(
+        "PRAGMA table_info(session_exercises)"
+      );
+      const columnNames = tableInfo.map(col => col.name);
+      
+      // Add exercise_type column if it doesn't exist
+      if (!columnNames.includes('exercise_type')) {
+        await database.execAsync(`
+          ALTER TABLE session_exercises ADD COLUMN exercise_type TEXT NOT NULL DEFAULT 'standard' CHECK(exercise_type IN ('standard', 'amrap', 'hiit', 'emom'));
+        `);
+        console.log("✅ Added exercise_type column");
+      }
+      
+      // Add exercise_config column if it doesn't exist
+      if (!columnNames.includes('exercise_config')) {
+        await database.execAsync(`
+          ALTER TABLE session_exercises ADD COLUMN exercise_config TEXT;
+        `);
+        console.log("✅ Added exercise_config column");
+      }
     }
 
     // Update schema version
@@ -155,6 +172,7 @@ export async function resetDatabase(): Promise<void> {
     DROP TABLE IF EXISTS exercises;
     DROP TABLE IF EXISTS sessions;
     DROP TABLE IF EXISTS programs;
+    PRAGMA user_version = 0;
   `);
 
   console.log("✅ Database reset");
@@ -162,6 +180,27 @@ export async function resetDatabase(): Promise<void> {
   // Reinitialize
   db = null;
   initPromise = null;
+  await initDatabase();
+}
+
+/**
+ * Delete database file and reinitialize (for development/debugging)
+ */
+export async function deleteDatabaseAndReinit(): Promise<void> {
+  if (db) {
+    await db.closeAsync();
+    db = null;
+    initPromise = null;
+  }
+
+  try {
+    await SQLite.deleteDatabaseAsync("workout.db");
+    console.log("✅ Database file deleted");
+  } catch (error) {
+    console.warn("Database file may not exist:", error);
+  }
+
+  // Reinitialize from scratch
   await initDatabase();
 }
 

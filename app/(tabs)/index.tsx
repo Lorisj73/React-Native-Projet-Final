@@ -9,7 +9,7 @@ import { useTodaySessions } from "@/hooks/use-today-sessions";
 import { useWorkoutSession } from "@/hooks/workout";
 import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Modal,
     Pressable,
@@ -77,25 +77,19 @@ export default function HomeScreen() {
   );
 
   // Start/stop rep detection based on session type and phase
-  useFocusEffect(
-    useCallback(() => {
-      if (sessionType === "emom" && phase === "active") {
-        repDetection.startListening();
-      } else {
-        repDetection.stopListening();
-      }
+  useEffect(() => {
+    if (sessionType === "emom" && phase === "active") {
+      repDetection.startListening();
+    } else {
+      repDetection.stopListening();
+    }
 
-      // Cleanup on unmount or when leaving screen
-      return () => {
-        repDetection.stopListening();
-      };
-    }, [
-      sessionType,
-      phase,
-      repDetection.startListening,
-      repDetection.stopListening,
-    ]),
-  );
+    // Cleanup on unmount
+    return () => {
+      repDetection.stopListening();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionType, phase]);
 
   // Refresh trigger for calendar when workout is completed
   const [calendarRefresh, setCalendarRefresh] = useState(0);
