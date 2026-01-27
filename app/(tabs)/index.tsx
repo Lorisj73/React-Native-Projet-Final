@@ -70,7 +70,7 @@ export default function HomeScreen() {
   // Auto-detect reps via accelerometer for EMOM mode
   const repDetection = useRepDetection(
     {
-      threshold: 12, // m/s² - lowered for better detection sensitivity
+      threshold: 2, // m/s² - ultra-sensitive for subtle movements
       cooldownMs: 500, // Minimum 500ms between reps
     },
     incrementReps, // Automatically increment reps on detection

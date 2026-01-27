@@ -43,7 +43,7 @@ export default function TabLayout() {
         options={{
           title: "Séances",
           tabBarIcon: ({ color }) => (
-            <IconSymbol color={color} name="calendar" size={28} />
+            <IconSymbol color={color} name="list.bullet" size={28} />
           ),
         }}
       />

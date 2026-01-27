@@ -15,7 +15,7 @@ export interface RepDetectionState {
 }
 
 const DEFAULT_CONFIG: RepDetectionConfig = {
-  threshold: 12, // m/s² - adjust based on exercise intensity (lowered for better detection)
+  threshold: 2, // m/s² - ultra-sensitive for subtle movements
   cooldownMs: 500, // 500ms minimum between reps
   sampleInterval: 50, // Check every 50ms for responsive detection
 };
